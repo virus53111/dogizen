@@ -14,7 +14,7 @@ http.createServer((req,res)=>{
  const out={};
  for(const [k,v] of Object.entries(reply.headers)) if(!hop.has(k)&&k!=='set-cookie') out[k]=v;
  if(typeof out.location==='string' && out.location.startsWith(upstream.origin+'/')) out.location=out.location.slice(upstream.origin.length);
- console.log('upstream status',reply.statusCode); res.writeHead(reply.statusCode||502,out);reply.pipe(res);
+ console.log('upstream status',reply.statusCode); if(reply.statusCode===404 && req.method==='GET' && !req.url.startsWith('/api/') && (req.url==='/' || req.url.startsWith('/index.html') || req.headers.accept?.includes('text/html'))){reply.resume();res.writeHead(302,{'location':upstream.origin+req.url,'cache-control':'no-store'});return res.end();} res.writeHead(reply.statusCode||502,out);reply.pipe(res);
  });
  proxy.on('timeout',()=>proxy.destroy(new Error('timeout')));
  proxy.on('error',()=>{if(!res.headersSent)res.writeHead(502,{'content-type':'text/plain'});res.end('HyperSearch upstream unavailable');});
