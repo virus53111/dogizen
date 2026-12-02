@@ -1,0 +1,7 @@
+[[cron]]
+path = "/api/pool-snapshot"
+schedule = "0 * * * *"
+
+[[cron]]
+path = "/api/radar-refresh"
+schedule = "15 * * * *"
