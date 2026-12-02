@@ -23,6 +23,7 @@ const guides={
  'monzero':{wallet:'https://monzero.org/',pool:'https://pool.monzero.org/',color:'violet',symbol:'M'}
 };
 // Owner-supplied public receiving addresses; visible and editable before every launch.
+let personalWallets={};
 const defaultWallets={quinvium:'0x8877FF0784883340B3D126c10fF175BDa947c1DC',daler:'94dcf83df30c716d483b4fde6473a1e9dcbcafd1bd6bbf6797302b852df98589',quantus:'qzkGSm6uiaVEKsDoncNdSMk2i1GCHmHAmLSKR2Ubv65k1YUYQ',cryptix:'cryptix:qq9dhzunkanvg3c6f98x0e2c76xs9z40u3qunk3kuy5knld4ktyjgj3nax9z8',tenrai:'trai1qyq44gxlpp0wv2wehu3ld83j8r68l97anqj9n9w69pdeq8zcm06m2q6v6s0n0nc0dstq5kqv0k'};
 const $=id=>document.getElementById(id);
 const readStore=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))||fallback}catch{return fallback}};
@@ -52,7 +53,7 @@ function calculate(m,measurement,allowManual=false){
  const net=gross!==null&&cost!==null&&measurement.fee!==null?gross*(1-measurement.fee/100)-cost:null;
  return {gross,cost,net,source};
 }
-function loadMeasurement(){applyMeasurement(profiles[profileKey()]?.[measurementKey(selected().id,mode())]||{});$('permission').checked=false;$('payoutWallet').value=defaultWallets[selected().coin]||'';render()}
+function loadMeasurement(){applyMeasurement(profiles[profileKey()]?.[measurementKey(selected().id,mode())]||{});$('permission').checked=false;$('payoutWallet').value=personalWallets[({quantus:'QTC',cryptix:'CPAY',tenrai:'TRAI',quinvium:'QU',daler:'DLR'})[selected().coin]]||'';render()}
 function savePrefs(){return store('hypersearch-multi-prefs-v1',{hardware:$('hardware').value,custom:$('custom').value,tariff:$('tariff').value,hours:$('hours').value,selected:selected().id,mode:mode()})}
 function render(){
  const m=selected(),x=readMeasurement(),c=calculate(m,x,true);
@@ -108,3 +109,4 @@ $('checkDevice').onclick=async()=>{
  }catch{out.textContent='Проверка WebGPU не удалась. Попробуй CPU в актуальном браузере.'}finally{b.disabled=false}
 };
 loadMeasurement();refreshMarket();setInterval(()=>{if(!document.hidden)refreshMarket()},120000);
+fetch('/api/account/me').then(r=>r.ok?r.json():null).then(a=>{if(!a)return;personalWallets=a.settings||{};if(!$('payoutWallet').value){$('payoutWallet').value=personalWallets[({quantus:'QTC',cryptix:'CPAY',tenrai:'TRAI',quinvium:'QU',daler:'DLR'})[selected().coin]]||'';$('permission').checked=false;render();}}).catch(()=>{});
