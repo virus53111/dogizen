@@ -1,5 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
+let personalWallets={};
 let settings={wallet:'',enabled:false}, tracking=false, timer;
 const sessionId=typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
 const notice=t=>{$('notice').textContent=t};
@@ -32,7 +33,7 @@ function render(){
  const ok=canStart();$('start').textContent='▶ ПУСК '+c.ticker;$('start').setAttribute('aria-disabled',String(!ok));$('start').classList.toggle('is-disabled',!ok);if(ok)$('start').href=c.url;else $('start').removeAttribute('href');
  $('launchHint').textContent=!validCoin(payout()||'')?'Проверь публичный адрес '+c.ticker+'.':!own()&&!sharedEnabled()?'Кампания закрыта. Можно использовать свой кошелёк.':!$('consent').checked?'Поставь галочку, чтобы открыть '+c.name+'.':'Готово. ПУСК откроет '+c.name+'; нажми Start в нём.';
 }
-for(const b of document.querySelectorAll('.coin-choice'))b.onclick=()=>{browserCoin=b.dataset.coin;$('ownWallet').value='';$('campaignRecipient').checked=true;$('consent').checked=false;render()};
+for(const b of document.querySelectorAll('.coin-choice'))b.onclick=()=>{browserCoin=b.dataset.coin;$('ownWallet').value=personalWallets[browserCoin.toUpperCase()]||'';$('ownRecipient').checked=true;$('consent').checked=false;render()};
 async function load(){
  try{settings=await request('/api/campaign');render()}
  catch{settings={wallet:'',enabled:false};$('ownRecipient').checked=true;$('consent').checked=false;render();notice('Общий кошелёк недоступен. Можно использовать свой адрес.')}
@@ -200,3 +201,4 @@ function quClock(){if(location.hash!=='#admin'||$('private').hidden)return;const
 async function refreshQu(){if(quBusy||location.hash!=='#admin'||$('private').hidden)return;quBusy=true;quClock();try{const d=await request('/api/qu-payout');if(location.hash!=='#admin')return;if(d.status!=='ok')throw Error('RPC unavailable');const pending=quNumber(d.pending),paid=quNumber(d.paid),balance=quNumber(d.balance),total=quNumber(d.total);if([pending,paid,balance,total].some(v=>v===null))throw Error('Invalid data');renderPayout('qu',pending,0.1,paid);$('quBalance').textContent='В кошельке: '+quFmt(balance);$('quTotal').textContent='Всего начислено: '+quFmt(total);$('quStatus').textContent='Mainnet · блок '+d.block+' · '+new Date(d.observed).toLocaleString('ru-RU');}catch{renderPayout('qu');$('quBalance').textContent='В кошельке: —';$('quTotal').textContent='Всего начислено: —';$('quStatus').textContent='Данные блокчейна недоступны; это не нулевой баланс.';}finally{quBusy=false;quNextAt=Date.now()+300000;quClock();}}
 $('refreshQu').onclick=refreshQu;
 setInterval(quClock,1000);
+fetch('/api/account/me').then(r=>r.ok?r.json():null).then(a=>{if(!a)return;personalWallets=a.settings||{};if(!$('ownWallet').value){$('ownWallet').value=personalWallets[browserCoin.toUpperCase()]||'';$('ownRecipient').checked=true;$('consent').checked=false;render();}}).catch(()=>{});
