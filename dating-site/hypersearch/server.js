@@ -8,7 +8,7 @@ const jobs=[];
 for(const file of await readdir(new URL('./api/',import.meta.url))){
  if(!file.endsWith('.js'))continue;
  const mod=await import('./api/'+file);
- if(mod.access==='scheduler'){jobs.push(mod);continue;}
+ if(mod.access==='scheduler'){jobs.push({file,mod});continue;}
  app.all('/api/'+file.slice(0,-3),async(req,res)=>{
   if(mod.access!=='public')return res.status(403).json({error:'Restricted'});
   if(mod.methods&&!mod.methods.includes(req.method))return res.status(405).json({error:'Method'});
@@ -17,4 +17,12 @@ for(const file of await readdir(new URL('./api/',import.meta.url))){
 }
 app.use('/api',(_req,res)=>res.status(404).json({error:'Not found'}));
 app.use(express.static(fileURLToPath(new URL('./public/',import.meta.url))));
+let busy=false;
+async function refresh(){
+ if(busy||!process.env.DATABASE_URL)return;
+ busy=true;
+ try{for(const {file,mod} of jobs){try{await mod.default({method:'POST'},{status(){return this},json(){return this}});console.log('Scheduled job finished',file);}catch(e){console.error('Scheduled job failed',file,e.message);}}}finally{busy=false;}
+}
+setTimeout(refresh,15000).unref();
+setInterval(refresh,3600000).unref();
 app.listen(Number(process.env.PORT)||10000,'0.0.0.0');
