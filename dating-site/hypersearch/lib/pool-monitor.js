@@ -1,4 +1,4 @@
-import {db} from 'hatchable';
+import {db} from '../db.js';
 function amount(v){if(typeof v==='number'&&Number.isSafeInteger(v)&&v>=0)return v/1e12; if(typeof v==='string'&&/^\d{1,20}$/.test(v))return Number(v)/1e12;throw Error('invalid amount')}
 function number(v){if(typeof v!=='number'||!Number.isFinite(v)||v<0)throw Error('invalid number');return v}
 export async function collect(){
