@@ -1,0 +1,20 @@
+import express from 'express';
+import {readdir} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+const app=express();app.disable('x-powered-by');
+app.use(express.json({limit:'32kb'}));
+app.get('/healthz',(_req,res)=>res.send('ok'));
+const jobs=[];
+for(const file of await readdir(new URL('./api/',import.meta.url))){
+ if(!file.endsWith('.js'))continue;
+ const mod=await import('./api/'+file);
+ if(mod.access==='scheduler'){jobs.push(mod);continue;}
+ app.all('/api/'+file.slice(0,-3),async(req,res)=>{
+  if(mod.access!=='public')return res.status(403).json({error:'Restricted'});
+  if(mod.methods&&!mod.methods.includes(req.method))return res.status(405).json({error:'Method'});
+  try{await mod.default(req,res);}catch(e){console.error(file,e.message);if(!res.headersSent)res.status(503).json({error:'Service unavailable'});}
+ });
+}
+app.use('/api',(_req,res)=>res.status(404).json({error:'Not found'}));
+app.use(express.static(fileURLToPath(new URL('./public/',import.meta.url))));
+app.listen(Number(process.env.PORT)||10000,'0.0.0.0');
