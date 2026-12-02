@@ -56,7 +56,7 @@ async function admin(){
   renderSessions(d); void refreshPool(); void refreshCpay(); void refreshTrai(); void refreshQu();
   $('history').replaceChildren();
   for(const item of d.history){const tr=document.createElement('tr');for(const v of [String(item.day).slice(0,10),item.visits,item.clicks]){const td=document.createElement('td');td.textContent=v;tr.append(td)}$('history').append(tr)}
- }catch(e){$('adminStatus').textContent='Войди через аккаунт владельца Hatchable. '+e.message;}
+ }catch(e){$('adminStatus').textContent='Войди через личный кабинет HyperSearch с правами администратора. '+e.message;}
 }
 function route(){const a=location.hash==='#admin',b=location.hash==='#browser';$('join').hidden=a;$('admin').hidden=!a;$('homeScreen').hidden=b;$('browserScreen').hidden=!b;if(a)admin();else if(b){load();render()}window.scrollTo(0,0)}
 $('joinNav').onclick=()=>location.hash='#join';
