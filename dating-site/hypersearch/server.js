@@ -1,8 +1,10 @@
+import {mountAccounts} from './accounts.js';
 import express from 'express';
 import {readdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 const app=express();app.disable('x-powered-by');
 app.use(express.json({limit:'32kb'}));
+mountAccounts(app);
 app.get('/healthz',(_req,res)=>res.send('ok'));
 const jobs=[];
 for(const file of await readdir(new URL('./api/',import.meta.url))){
