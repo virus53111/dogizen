@@ -23,7 +23,7 @@ let busy=false;
 async function refresh(){
  if(busy||!process.env.DATABASE_URL)return;
  busy=true;
- try{for(const {file,mod} of jobs){try{await mod.default({method:'POST'},{status(){return this},json(){return this}});console.log('Scheduled job finished',file);}catch(e){console.error('Scheduled job failed',file,e.message);}}}finally{busy=false;}
+ try{for(const {file,mod} of jobs){try{let status=200,body;await mod.default({method:'POST'},{status(n){status=n;return this},json(v){body=v;return this}});if(status>=400)throw Error('HTTP '+status);const results=Array.isArray(body?.results)?body.results:null;console.log('Scheduled job finished',file,results?JSON.stringify({working:results.filter(x=>!x.error).length,total:results.length}):'');}catch(e){console.error('Scheduled job failed',file,e.message);}}}finally{busy=false;}
 }
 setTimeout(refresh,15000).unref();
 setInterval(refresh,3600000).unref();
