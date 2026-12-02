@@ -1,4 +1,4 @@
-import {mountAccounts} from './accounts.js';
+import {mountAccounts,account} from './accounts.js';
 import express from 'express';
 import {readdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -12,9 +12,9 @@ for(const file of await readdir(new URL('./api/',import.meta.url))){
  const mod=await import('./api/'+file);
  if(mod.access==='scheduler'){jobs.push({file,mod});continue;}
  app.all('/api/'+file.slice(0,-3),async(req,res)=>{
-  if(mod.access!=='public')return res.status(403).json({error:'Restricted'});
+  if(mod.access!=='public'&&mod.access!=='admin')return res.status(403).json({error:'Restricted'});
   if(mod.methods&&!mod.methods.includes(req.method))return res.status(405).json({error:'Method'});
-  try{await mod.default(req,res);}catch(e){console.error(file,e.message);if(!res.headersSent)res.status(503).json({error:'Service unavailable'});}
+  try{if(mod.access==='admin'){res.set('Cache-Control','no-store');const a=await account(req);if(!a?.is_admin)return res.status(403).json({error:'Restricted'});if(req.method!=='GET'&&req.headers.origin!=='https://murdilimax.com')return res.status(403).json({error:'Origin'});}await mod.default(req,res);}catch(e){console.error(file,e.message);if(!res.headersSent)res.status(503).json({error:'Service unavailable'});}
  });
 }
 app.use('/api',(_req,res)=>res.status(404).json({error:'Not found'}));
