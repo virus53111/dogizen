@@ -31,3 +31,6 @@ Read this file and inspect the current production branch and deployment before c
 
 ## Deferred task for ChatGPT Work — 2026-12-02
 Owner explicitly deferred manual scheduler setup. Work should configure the existing GitHub Actions workflow on main (.github/workflows/hypersearch-radar.yml), using repository secret HYPERSEARCH_DATABASE_URL from Neon project misty-star-16405594 and variable HYPERSEARCH_RADAR_ENABLED=true. Never print or commit credentials. Prefer a least-privilege database role for radar tables. Verify radar-worker.js against actual refresh response, run workflow manually, inspect logs and database freshness, then avoid duplicate radar refreshes on Render. Keep free services only. Current verified source count: 21/27. Existing Render scheduler remains active; independent workflow is not enabled. Do not ask owner to perform manual setup again unless essential.
+
+## Owner-directed pivot — 2026-12-02
+Public homepage pivot to HyperSearch Pool (CPAY), RU/EN; preserve existing portal code and data for rollback. Planned operator fee 2%, not active. See pool-deployment/README.md. External browser mining uses user consent and earns no HyperSearch commission. No pool host, configured fee wallet, or verified payouts yet. No paid services authorized.
