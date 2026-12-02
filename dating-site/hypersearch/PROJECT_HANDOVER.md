@@ -28,3 +28,6 @@ Verify new radar channels and deployments; enrich early project candidates with 
 
 ## Continue in another chat
 Read this file and inspect the current production branch and deployment before changing anything. Continue the existing project rather than starting a new one. Do not assume chat memory is available.
+
+## Deferred task for ChatGPT Work — 2026-12-02
+Owner explicitly deferred manual scheduler setup. Work should configure the existing GitHub Actions workflow on main (.github/workflows/hypersearch-radar.yml), using repository secret HYPERSEARCH_DATABASE_URL from Neon project misty-star-16405594 and variable HYPERSEARCH_RADAR_ENABLED=true. Never print or commit credentials. Prefer a least-privilege database role for radar tables. Verify radar-worker.js against actual refresh response, run workflow manually, inspect logs and database freshness, then avoid duplicate radar refreshes on Render. Keep free services only. Current verified source count: 21/27. Existing Render scheduler remains active; independent workflow is not enabled. Do not ask owner to perform manual setup again unless essential.
