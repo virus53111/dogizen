@@ -1,4 +1,4 @@
-import {db} from 'hatchable';
+import {db} from '../db.js';
 export const access='admin';
 export default async function(req,res){
  if(req.method==='PUT'){
