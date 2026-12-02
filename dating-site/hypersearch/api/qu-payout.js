@@ -1,0 +1,12 @@
+// Read-only address-specific on-chain accounting, official pool V2.
+export const access='admin';export const methods=['GET'];
+const wallet='0x8877FF0784883340B3D126c10fF175BDa947c1DC',pool='0xd7B63BCE0E77E0e53D7309e7E64cA4346e0dF5c8',rpc='https://rpc.quinvium.com';
+async function call(method,params=[]){const r=await fetch(rpc,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),timeout_ms:5000});if(!r.ok)throw Error('RPC HTTP '+r.status);const d=await r.json();if(d.error||d.result==null)throw Error('RPC '+method);return d.result;}
+const uint=v=>{if(typeof v!=='string'||!/^0x[0-9a-f]{1,64}$/i.test(v))throw Error('Invalid RPC integer');return BigInt(v)};
+function coins(v){return (v/10n**18n).toString()+'.'+(v%10n**18n).toString().padStart(18,'0')}
+export default async function(req,res){res.setHeader('Cache-Control','no-store');try{
+ const [chain,block]=await Promise.all([call('eth_chainId'),call('eth_getBlockByNumber',['latest',false])]);if(uint(chain)!==52401n)throw Error('Wrong chain');const at=Number(uint(block.timestamp))*1000;if(!Number.isFinite(at)||Date.now()-at>600000||at>Date.now()+120000)throw Error('Stale block');const tag=block.number;uint(tag);
+ const arg=wallet.slice(2).toLowerCase().padStart(64,'0');
+ const [code,pending,paid,balance]=await Promise.all([call('eth_getCode',[pool,tag]),call('eth_call',[{to:pool,data:'0xf44136a1'+arg},tag]),call('eth_call',[{to:pool,data:'0xe2874c10'+arg},tag]),call('eth_getBalance',[wallet,tag])]);if(typeof code!=='string'||!/^0x[0-9a-f]{20,}$/i.test(code))throw Error('Pool code absent');if(!/^0x[0-9a-f]{64}$/i.test(pending)||!/^0x[0-9a-f]{64}$/i.test(paid))throw Error('Invalid contract response');const p=uint(pending),s=uint(paid),b=uint(balance),min=10n**17n;
+ return res.json({status:'ok',wallet,pool,chain:52401,block:Number(uint(tag)),observed:new Date(at).toISOString(),checked:new Date().toISOString(),pending:coins(p),paid:coins(s),balance:coins(b),total:coins(p+s),remaining:coins(p>=min?0n:min-p),progress:Number(p>=min?1000000n:p*1000000n/min)/10000,minimum:0.1,interval:5,policy:'source-v2.16.3'});
+ }catch(e){return res.json({status:'unavailable',wallet,pool,pending:null,paid:null,balance:null,total:null,remaining:null,progress:null,minimum:0.1,interval:5,policy:'source-v2.16.3'});}}
