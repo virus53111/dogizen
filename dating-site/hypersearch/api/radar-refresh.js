@@ -1,4 +1,4 @@
-import {db} from 'hatchable';
+import {db} from '../db.js';
 export const access = 'scheduler';
 export const methods = ['POST'];
 const sources=[['CoinDesk','https://www.coindesk.com/arc/outboundfeeds/rss/'],['Cointelegraph','https://cointelegraph.com/rss'],['Decrypt','https://decrypt.co/feed'],['BitcoinTalk ANN (community)','https://bitcointalk.org/index.php?action=.xml&type=rss&board=159.0&limit=30','early'],['Airdrops.io (aggregator)','https://airdrops.io/feed/','airdrops'],['The Defiant','https://thedefiant.io/feed'],['CryptoSlate','https://cryptoslate.com/feed/'],['CoinGecko Blog','https://blog.coingecko.com/feed/'],['Bitcoin Magazine','https://bitcoinmagazine.com/.rss/full/'],['Kraken Blog','https://blog.kraken.com/feed/'],['Bitfinex Blog','https://blog.bitfinex.com/feed/'],['Ethereum Foundation','https://blog.ethereum.org/feed.xml'],['Solana Blog','https://solana.com/news/rss.xml'],['2Miners Blog','https://2miners.com/blog/feed/']];
