@@ -49,3 +49,6 @@ Rebuilt bilingual terminal with original compact mobile layout, bottom navigatio
 
 ## Mobile app navigation / watchlist — 2026-12-03
 Version 4 deployment verified live, both languages and Solana API with real icons, fee status showed EVM recipient set but no API key; Solana owner set but no referral. Added separate mobile Market/Token/Swap views, local watchlist with snapshot labeling, provider-reported links and audit fields, and optional official Jupiter Plugin modal per docs. Plugin requires DEX_LIVE_SWAPS=true plus actual JUPITER_REFERRAL_ACCOUNT; neither was configured. Do not enable until legal review, provider terms, referral setup and end-to-end testing, including fee receipt. No signing or transactions tested. No paid services. Mobile visual testing still pending; container has no public internet.
+
+## 0x quote verification — 2026-12-03
+Render key configuration confirmed live; public indicative 0x BSC quote for 0.01 BNB returned 5.401534746518058720 USDT and integrator fee 0.016277854585187538 USDT (no transaction). Added read-only ERC-20 precision lookup, blocked sell estimation when precision unknown, quick buy amount controls, explicit minimum output and fee breakdown. No live swaps, approvals or signing enabled. Jupiter referral account still missing. Validate current build, provider RPC and fee details before real trading. No paid services.
