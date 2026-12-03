@@ -42,7 +42,7 @@
   async function dexData(mode,p){
     const params={chain:p.chain,token:p.address,pair:p.pair,wide:p.tokenWide?'1':'0'};
     try {return await get(mode,params)} catch {
-      const {key,poolUrl,tradeUrl,parseSpreads,parseTrades}=await import('/radar-data.mjs?v=15');
+      const {key,poolUrl,tradeUrl,parseSpreads,parseTrades}=await import('/radar-data.mjs?v=17');
       const tokenAddress=key(p.chain,p.address);
       let pair=p.pair;
       if(mode==='spreads'||p.tokenWide){
@@ -136,7 +136,7 @@
       if(d.delta===null){box.append(node('p',t('Нужно хотя бы два подходящих пула.','At least two matching pools are needed.')));return}
       box.append(node('strong',p.symbol+' · '+pct(d.delta,2)+' · '+d.source));
       table(box,[t('Пул','Pool'),t('Цена','Price'),t('Ликвидность','Liquidity')],[d.low,d.high].map(r=>[
-        link(r.dex+' / '+r.quote,'https://dexscreener.com/'+p.chain+'/'+encodeURIComponent(r.pair)),usd(r.price),usd(r.liquidity)
+        r.dex+' / '+r.quote,usd(r.price),usd(r.liquidity)
       ]));
     } catch {if(id===generation)box.replaceChildren(node('p',t('Сравнение пулов временно недоступно.','Pool comparison is temporarily unavailable.')))}
     finally {if(id===generation)button.disabled=false}

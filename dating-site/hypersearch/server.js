@@ -18,7 +18,14 @@ for(const file of await readdir(new URL('./api/',import.meta.url))){
  });
 }
 app.use('/api',(_req,res)=>res.status(404).json({error:'Not found'}));
-app.use(express.static(fileURLToPath(new URL('./public/',import.meta.url))));
+app.get('/index.html',(_req,res)=>res.redirect(301,'/'));
+app.use(express.static(fileURLToPath(new URL('./public/',import.meta.url)),{
+ setHeaders(res,path){
+  if(path.endsWith('.html'))res.setHeader('Cache-Control','public,max-age=0,must-revalidate');
+  else if(/\.(css|m?js)$/.test(path)&&typeof res.req.query.v==='string'&&/^\d+$/.test(res.req.query.v))res.setHeader('Cache-Control','public,max-age=31536000,immutable');
+  else if(/\.(png|jpe?g|webp|svg|ico)$/i.test(path))res.setHeader('Cache-Control','public,max-age=604800');
+ }
+}));
 let busy=false;
 async function refresh(){
  if(busy||!process.env.DATABASE_URL)return;

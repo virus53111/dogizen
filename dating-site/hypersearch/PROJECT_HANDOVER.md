@@ -90,3 +90,7 @@ Production served Bybit funding and listing announcements. Binance funding and s
 ## Exchange cards and automatic risk checks — v16
 
 Funding uses independently loaded Binance, Bybit, Gate, OKX and Hyperliquid sources. Listing announcements combine Bybit and OKX, with exchange cards and publication timestamps. New pairs in the terminal require a reported pool age of 24 hours or less. Opening a token checks GoPlus automatically and shows a badge for reported trading restrictions, contract permissions, no critical flag among the checked fields, or unavailable data. The desktop and mobile navigation include a Home link.
+
+## Terminal speed and search metadata — v17
+
+Removed the third-party chart frame, external chart link and DEX Screener API dependency from the terminal. Market and pool data use GeckoTerminal and Jupiter. The native canvas draws provider candles or aggregates observed recent trades as partial history. Chart requests start near the viewport and superseded requests are cancelled. Market data uses short request deadlines and a labeled session snapshot, and versioned static assets use long browser caching. Both language pages have reciprocal hreflang, self-canonicals, social metadata, structured data and short visible descriptions of available tools.

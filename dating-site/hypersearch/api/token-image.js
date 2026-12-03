@@ -1,13 +1,12 @@
 // Restricted raster-image cache. No arbitrary hosts, redirects, SVG or credentials.
 export const access='public';
 export const methods=['GET'];
-const hosts=new Set(['cdn.dexscreener.com','static.datapi.jup.ag','coin-images.coingecko.com','assets.coingecko.com','www.geckoterminal.com']);
+const hosts=new Set(['static.datapi.jup.ag','coin-images.coingecko.com','assets.coingecko.com','www.geckoterminal.com']);
 const types=new Set(['image/png','image/jpeg','image/webp','image/gif','image/avif']);
 const MAX=512*1024,MAX_CACHE=12*1024*1024;
 const cache=new Map(),pending=new Map();let total=0;
 function normalize(raw){try{if(typeof raw!=='string'||raw.length>1200)return null;const u=new URL(raw);if(u.protocol!=='https:'||!hosts.has(u.hostname)||u.username||u.password||u.port)return null;u.hash='';
- if(u.hostname==='cdn.dexscreener.com'){if(!/^\/(?:cms\/images|token-images)\//.test(u.pathname))return null;u.search='';u.searchParams.set('width','96');u.searchParams.set('height','96');u.searchParams.set('quality','80');u.searchParams.set('format','auto')}
- else if(u.hostname==='static.datapi.jup.ag'&&!u.pathname.startsWith('/token-icons/'))return null;
+ if(u.hostname==='static.datapi.jup.ag'&&!u.pathname.startsWith('/token-icons/'))return null;
  else if(u.hostname==='www.geckoterminal.com'&&!u.pathname.startsWith('/'))return null;
  return u.href}catch{return null}}
 function validBytes(b,type){if(type==='image/png')return b.length>8&&b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));if(type==='image/jpeg')return b[0]===255&&b[1]===216&&b[2]===255;if(type==='image/webp')return b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP';if(type==='image/gif')return ['GIF87a','GIF89a'].includes(b.toString('ascii',0,6));if(type==='image/avif')return b.toString('ascii',4,8)==='ftyp'&&/avif|avis/.test(b.toString('ascii',8,32));return false}
