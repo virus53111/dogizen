@@ -48,6 +48,35 @@ async function jupFeed(mode,q){
  if(!Array.isArray(rows))throw Error('Invalid Jupiter response');
  return {pairs:await enrichIcons(rows.map(jupToken).filter(x=>addr('solana',x.address)&&addr('solana',x.pair)).slice(0,60)),source:'Jupiter (Solana token-level data)',fallback:true,asOf:new Date().toISOString()};
 }
+async function listedEvmPairs(chain){
+ const list=await request('https://tokens.uniswap.org',3600000);
+ const networks=Object.entries(chains).filter(([name,[,id]])=>id&&(chain==='all'||name===chain));
+ const results=await Promise.allSettled(networks.map(async ([name,[,id]])=>{
+   const addresses=[...new Set((list.tokens||[]).filter(t=>t.chainId===Number(id)&&addr(name,t.address)).map(t=>t.address.toLowerCase()))].slice(0,30);
+   if(!addresses.length)return [];
+   const tracked=new Set(addresses);
+   const rows=await request(dex+'/tokens/v1/'+name+'/'+addresses.join(','),120000);
+   const best=new Map();
+   for(const row of Array.isArray(rows)?rows:[]){
+     const p=market(row),address=p.address.toLowerCase();
+     if(p.chain!==name||!tracked.has(address)||!addr(name,p.pair))continue;
+     if(!best.has(address)||(p.liquidity??0)>(best.get(address).liquidity??0))best.set(address,p);
+   }
+   return [...best.values()].sort((a,b)=>(b.volume??0)-(a.volume??0)).slice(0,20);
+ }));
+ return results.flatMap(result=>result.status==='fulfilled'?result.value:[]);
+}
+async function fallbackMarket(mode,chain,q){
+ const [evm,jupiter]=await Promise.all([
+   chain==='solana'?[]:listedEvmPairs(chain).catch(()=>[]),
+   chain==='all'||chain==='solana'?jupFeed(mode,q).catch(()=>null):null
+ ]);
+ if(!evm.length&&jupiter)return jupiter;
+ if(!evm.length)throw Error('Fallback empty');
+ return {pairs:[...evm,...(jupiter?.pairs||[])],
+   source:'Listed EVM tokens (DEX Screener)'+(jupiter?' + Jupiter Solana':''),
+   fallback:true,asOf:new Date().toISOString()};
+}
 const evmFields=['is_honeypot','cannot_sell_all','is_blacklisted','is_mintable','owner_change_balance','hidden_owner','can_take_back_ownership','transfer_pausable','slippage_modifiable','is_proxy','is_open_source','buy_tax','sell_tax','holder_count'];
 const solFields=['mintable','freezable','non_transferable','balance_mutable_authority','transfer_fee','transfer_hook','default_account_state','holder_count'];
 export default async function handler(req,res){
@@ -61,12 +90,12 @@ export default async function handler(req,res){
  const base=chain==='all'?gecko+'/networks':gecko+'/networks/'+chains[chain][0];
  const feedUrl=base+'/'+(mode==='new'?'new_pools':'trending_pools')+'?include=base_token,quote_token,network';
  let data;try{data=await request(feedUrl,60000)}catch{
- let profiles;try{profiles=await request(dex+(mode==='new'?'/token-profiles/latest/v1':'/token-boosts/top/v1'),90000)}catch(e){if(chain==='all')return res.json(await jupFeed(mode,q));throw e}
+ let profiles;try{profiles=await request(dex+(mode==='new'?'/token-profiles/latest/v1':'/token-boosts/top/v1'),90000)}catch{return res.json(await fallbackMarket(mode,chain,q))}
  const groups={};for(const p of (Array.isArray(profiles)?profiles:[])){if(!Object.hasOwn(chains,p.chainId)||(chain!=='all'&&p.chainId!==chain)||!addr(p.chainId,p.tokenAddress))continue;(groups[p.chainId]??=new Set()).add(p.tokenAddress)}
  const chunks=await Promise.allSettled(Object.entries(groups).map(([c,addresses])=>request(dex+'/tokens/v1/'+c+'/'+[...addresses].slice(0,20).join(','),90000)));
  const unique=new Map();for(const result of chunks){if(result.status!=='fulfilled'||!Array.isArray(result.value))continue;for(const p of result.value.map(market)){if(Object.hasOwn(chains,p.chain)&&addr(p.chain,p.address)&&addr(p.chain,p.pair))unique.set(p.chain+':'+p.pair,p)}}
  const pairs=[...unique.values()].sort((a,b)=>mode==='new'?(b.created||0)-(a.created||0):(b.volume||0)-(a.volume||0)).slice(0,60);
- if(!pairs.length){if(chain==='all')return res.json(await jupFeed(mode,q));throw Error('Fallback empty')}
+ if(!pairs.length)return res.json(await fallbackMarket(mode,chain,q));
  const source=mode==='new'?'DEX Screener: latest profiles (not new-pool feed)':'DEX Screener: paid boosts (not trending rank)';
  const [profilePairs,jupiter]=await Promise.all([
    enrichIcons(pairs),

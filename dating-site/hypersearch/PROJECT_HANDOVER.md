@@ -74,3 +74,5 @@ The public swap status confirmed EVM key and recipient configuration with 30 bps
 ## Murdilimax terminal v11 — 2026-12-03
 
 The RU and EN terminal now use the Murdilimax brand, a new market icon, and a lightweight CSS radar illustration. GeckoTerminal attempts a second page and deduplicates pools. When the all-networks feed falls back to DEX Screener, it also attempts to include Jupiter Solana tokens and labels the sources. Jupiter trading remains available without a Murdilimax fee while referral configuration is absent. Native 0x execution and on-chain fee receipt still require verification.
+
+On production, both v11 pages loaded. During the check, EVM trending feeds returned HTTP 503 and all networks fell back to Jupiter. A second EVM fallback uses the Uniswap default token list for addresses, then reads actual DEX Screener market data in bounded per-chain batches. It selects the deepest reported pool per tracked token and labels the results as listed tokens.
