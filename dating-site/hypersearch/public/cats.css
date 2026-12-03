@@ -98,6 +98,27 @@ tbody tr[aria-selected=true] td { border-top-color: #a2c652; }
 .radar-body li small { display: block; color: var(--muted); }
 .radar-table { max-height: 290px; overflow: auto; margin: 7px 0; }
 .radar-table th, .radar-table td { display: table-cell; width: auto; }
+.exchange-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)); gap:10px; margin:9px 0; }
+.exchange-card { --exchange:#b59afc; min-width:0; border:1px solid var(--line); border-radius:12px; padding:10px; background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--exchange) 22%,transparent),transparent 90px),#151027; }
+.exchange-card[data-exchange="Bybit"] { --exchange:#ffbe47; }
+.exchange-card[data-exchange="Binance"] { --exchange:#f8e259; }
+.exchange-card[data-exchange="Gate"] { --exchange:#72a5ff; }
+.exchange-card[data-exchange="OKX"] { --exchange:#f3eeff; }
+.exchange-card[data-exchange="Hyperliquid"] { --exchange:#7bf4cc; }
+.exchange-card header { position:static; height:auto; padding:0 0 7px; justify-content:start; border-bottom:0; background:none; backdrop-filter:none; gap:8px; }
+.exchange-mark { display:grid; place-items:center; flex:0 0 30px; height:30px; border-radius:9px; color:#151027; background:var(--exchange); font-size:17px; font-weight:900; }
+.exchange-row { display:grid; grid-template-columns:1fr auto; gap:0 5px; border-top:1px solid var(--line); padding:5px 0; font-size:12px; }
+.exchange-row small,.listing-row small { display:block; grid-column:1/-1; color:var(--muted); font-size:10px; }
+.listing-row { padding:7px 0; border-top:1px solid var(--line); }
+.risk-badge { display:inline-block; margin:5px 0 0; padding:4px 8px; border-radius:10px; border:1px solid var(--line); font-size:11px; color:var(--muted); }
+.risk-badge[data-level="high"] { border-color:#ff6ebc; color:#ffd0e8; background:#4d183b; }
+.risk-badge[data-level="review"] { border-color:#cf9e49; color:#ffe0a2; }
+.home-link { white-space:nowrap; }
+@media (min-width: 651px) and (max-width: 850px) {
+  .desktop-nav { gap:3px; }
+  .desktop-nav a { padding-inline:5px; font-size:12px; }
+  header { padding-inline:12px; }
+}
 @media (min-width: 1051px) {
   .table-wrap { max-height: min(62vh, 680px); overflow: auto; }
   thead th { position: sticky; top: 0; z-index: 1; }

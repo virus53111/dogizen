@@ -86,3 +86,7 @@ The RU/EN market tables can rank their current provider sample by positive or ne
 The RU/EN terminal adds funding rates from Binance and Bybit, Bybit listing announcements, one-hour price movements in the loaded market sample, same-contract DEX pool price comparisons, and recent on-chain buys/sells. Prices in the pool comparison omit fee and slippage estimates. Trade direction is derived from the exact selected token address. The dedicated API bounds cache entries, upstream requests and returned rows. Each panel can show unavailable data independently. Validate provider reachability from production because exchange endpoints can vary by region.
 
 Production served Bybit funding and listing announcements. Binance funding and server-side DEX queries were unavailable during the check. The terminal now retries DEX pair and trade data directly from the browser using the same address validation and transformations as the server. Both public providers returned usable data with cross-origin access enabled during testing.
+
+## Exchange cards and automatic risk checks — v16
+
+Funding uses independently loaded Binance, Bybit, Gate, OKX and Hyperliquid sources. Listing announcements combine Bybit and OKX, with exchange cards and publication timestamps. New pairs in the terminal require a reported pool age of 24 hours or less. Opening a token checks GoPlus automatically and shows a badge for reported trading restrictions, contract permissions, no critical flag among the checked fields, or unavailable data. The desktop and mobile navigation include a Home link.

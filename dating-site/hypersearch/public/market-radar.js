@@ -6,9 +6,29 @@
   const date=value=>value>0&&Number.isFinite(new Date(value).getTime())?new Date(value).toLocaleString():'—';
   const usd=value=>new Intl.NumberFormat(ru?'ru':'en',{style:'currency',currency:'USD',maximumSignificantDigits:6}).format(value);
   const pct=(value,digits=3)=>(value>0?'+':'')+value.toFixed(digits)+'%';
+  const marks={Binance:'◆',Bybit:'B',Gate:'G',OKX:'▪',Hyperliquid:'≈'};
   let token, generation=0, feed=[];
   function node(tag,text){const n=document.createElement(tag);n.textContent=text;return n}
   function link(label,url){const a=node('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
+  function exchangeCard(exchange){
+    const card=node('article',''), head=node('header',''), mark=node('span',marks[exchange]||'•');
+    card.className='exchange-card';card.dataset.exchange=exchange;
+    mark.className='exchange-mark';mark.setAttribute('aria-hidden','true');
+    head.append(mark,node('strong',exchange));card.append(head);
+    return card;
+  }
+  function cards(box,rows,append){
+    const grid=node('div',''), groups=new Map();
+    grid.className='exchange-grid';
+    for(const row of rows){
+      if(!groups.has(row.exchange)){
+        const card=exchangeCard(row.exchange);
+        groups.set(row.exchange,card);grid.append(card);
+      }
+      append(groups.get(row.exchange),row);
+    }
+    box.append(grid);
+  }
   async function get(mode,params={}){
     const r=await fetch('/api/market-radar?'+new URLSearchParams({mode,...params}),{signal:AbortSignal.timeout(9000)});
     if(!r.ok)throw Error('Unavailable');
@@ -59,8 +79,13 @@
     try {
       const d=await get('funding');
       box.replaceChildren();
-      if(d.rows.length) table(box,[t('Биржа','Exchange'),t('Контракт','Contract'),t('Ставка','Rate'),t('Следующий расчёт','Next settlement')],
-        d.rows.map(r=>[r.exchange,r.symbol,pct(r.rate*100)+(r.intervalHours?' / '+r.intervalHours+'h':''),date(r.next)]));
+      cards(box,d.rows,(card,r)=>{
+        const row=node('div',''), rate=node('strong',pct(r.rate*100,4)+(r.intervalHours?' / '+r.intervalHours+'h':''));
+        row.className='exchange-row';
+        rate.className=r.rate>0?'up':r.rate<0?'down':'';
+        row.append(node('span',r.symbol),rate,node('small',r.next?t('Расчёт ','Settlement ')+date(r.next):''));
+        card.append(row);
+      });
       if(d.unavailable.length) box.append(node('p',t('Нет данных: ','Unavailable: ')+d.unavailable.join(', ')));
     } catch {box.replaceChildren(node('p',t('Фандинг временно недоступен.','Funding is temporarily unavailable.')))}
   }
@@ -69,11 +94,14 @@
     box.replaceChildren(node('p',t('Загрузка…','Loading…')));
     try {
       const d=await get('listings',{lang:ru?'ru':'en'});
-      const list=node('ul','');
-      for(const row of d.rows){const li=node('li','');li.append(link(row.title,row.url),node('small',date(row.published)));list.append(li)}
-      box.replaceChildren(list);
+      box.replaceChildren();
+      cards(box,d.rows,(card,row)=>{
+        const item=node('div','');item.className='listing-row';
+        item.append(link(row.title,row.url),node('small',date(row.published)));card.append(item);
+      });
+      if(d.unavailable.length) box.append(node('p',t('Нет данных: ','Unavailable: ')+d.unavailable.join(', ')));
       if(!d.rows.length)box.append(node('p',t('Нет объявлений в выборке.','No announcements in the sample.')));
-    } catch {box.replaceChildren(node('p',t('Объявления Bybit временно недоступны.','Bybit announcements are temporarily unavailable.')))}
+    } catch {box.replaceChildren(node('p',t('Объявления бирж временно недоступны.','Exchange announcements are temporarily unavailable.')))}
   }
   window.addEventListener('hs-market',e=>{feed=e.detail;movement()});
   window.addEventListener('hs-pair',e=>{
