@@ -14,15 +14,17 @@ const num=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
 const addr=(chain,a)=>chain==='solana'?/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a):/^0x[a-fA-F0-9]{40}$/.test(a);
 const chainOf=n=>Object.keys(chains).find(c=>chains[c][0]===n)||n;
 const str=v=>typeof v==='string'?v.slice(0,200):'';
-function market(p){return {chain:str(p.chainId),dex:str(p.dexId),pair:str(p.pairAddress),address:str(p.baseToken?.address),symbol:str(p.baseToken?.symbol),name:str(p.baseToken?.name),quote:str(p.quoteToken?.symbol),price:num(p.priceUsd),liquidity:num(p.liquidity?.usd),volume:num(p.volume?.h24),change:num(p.priceChange?.h24),buys:num(p.txns?.h24?.buys),sells:num(p.txns?.h24?.sells),created:num(p.pairCreatedAt),marketCap:num(p.marketCap),fdv:num(p.fdv)}}
+const image=v=>{try{const u=new URL(v);return u.protocol==='https:'&&['cdn.dexscreener.com','static.datapi.jup.ag','coin-images.coingecko.com','assets.coingecko.com','www.geckoterminal.com'].includes(u.hostname)?u.href.slice(0,1200):null}catch{return null}};
+const periods=(p)=>Object.fromEntries(['m5','h1','h6','h24'].map(k=>[k,num(p?.[k])]));
+function market(p){return {chain:str(p.chainId),dex:str(p.dexId),pair:str(p.pairAddress),address:str(p.baseToken?.address),symbol:str(p.baseToken?.symbol),name:str(p.baseToken?.name),quote:str(p.quoteToken?.symbol),icon:image(p.info?.imageUrl),changes:periods(p.priceChange),marketCap:num(p.marketCap),price:num(p.priceUsd),liquidity:num(p.liquidity?.usd),volume:num(p.volume?.h24),change:num(p.priceChange?.h24),buys:num(p.txns?.h24?.buys),sells:num(p.txns?.h24?.sells),created:num(p.pairCreatedAt),marketCap:num(p.marketCap),fdv:num(p.fdv)}}
 function pool(p,inc){
  const a=p.attributes||{},r=p.relationships||{},base=inc.get(r.base_token?.data?.id)?.attributes||{},quote=inc.get(r.quote_token?.data?.id)?.attributes||{};
  const chain=chainOf(r.network?.data?.id||p.id?.split('_')[0]||'');
- return {chain,dex:str(r.dex?.data?.id),pair:str(a.address),address:str(base.address||r.base_token?.data?.id?.split('_').slice(1).join('_')),symbol:str(base.symbol||a.name?.split(' / ')[0]),name:str(base.name||a.name),quote:str(quote.symbol||a.name?.split(' / ')[1]),price:num(a.base_token_price_usd),liquidity:num(a.reserve_in_usd),volume:num(a.volume_usd?.h24),change:num(a.price_change_percentage?.h24),buys:num(a.transactions?.h24?.buys),sells:num(a.transactions?.h24?.sells),created:num(Date.parse(a.pool_created_at)),marketCap:num(a.market_cap_usd),fdv:num(a.fdv_usd)};
+ return {chain,dex:str(r.dex?.data?.id),pair:str(a.address),address:str(base.address||r.base_token?.data?.id?.split('_').slice(1).join('_')),symbol:str(base.symbol||a.name?.split(' / ')[0]),name:str(base.name||a.name),quote:str(quote.symbol||a.name?.split(' / ')[1]),icon:image(base.image_url),changes:periods(a.price_change_percentage),price:num(a.base_token_price_usd),liquidity:num(a.reserve_in_usd),volume:num(a.volume_usd?.h24),change:num(a.price_change_percentage?.h24),buys:num(a.transactions?.h24?.buys),sells:num(a.transactions?.h24?.sells),created:num(Date.parse(a.pool_created_at)),marketCap:num(a.market_cap_usd),fdv:num(a.fdv_usd)};
 }
 function jupToken(p){
  const d=p.stats24h||{}, volume=num(d.buyVolume)!=null&&num(d.sellVolume)!=null?num(d.buyVolume)+num(d.sellVolume):null;
- return {chain:'solana',dex:'Jupiter token data',pair:str(p.firstPool?.id),address:str(p.id),symbol:str(p.symbol),name:str(p.name),quote:'USD',price:num(p.usdPrice),liquidity:num(p.liquidity),volume,change:num(d.priceChange),buys:num(d.numBuys),sells:num(d.numSells),created:num(Date.parse(p.firstPool?.createdAt)),marketCap:num(p.mcap),fdv:num(p.fdv),decimals:Number.isInteger(p.decimals)&&p.decimals>=0&&p.decimals<=18?p.decimals:null,tokenWide:true};
+ return {chain:'solana',dex:'Jupiter token data',pair:str(p.firstPool?.id),address:str(p.id),symbol:str(p.symbol),name:str(p.name),quote:'USD',icon:image(p.icon),changes:{m5:num(p.stats5m?.priceChange),h1:num(p.stats1h?.priceChange),h6:num(p.stats6h?.priceChange),h24:num(d.priceChange)},holders:num(p.holderCount),organicScore:num(p.organicScore),price:num(p.usdPrice),liquidity:num(p.liquidity),volume,change:num(d.priceChange),buys:num(d.numBuys),sells:num(d.numSells),created:num(Date.parse(p.firstPool?.createdAt)),marketCap:num(p.mcap),fdv:num(p.fdv),decimals:Number.isInteger(p.decimals)&&p.decimals>=0&&p.decimals<=18?p.decimals:null,tokenWide:true};
 }
 async function jupFeed(mode,q){
  const path=mode==='search'?'search?query='+encodeURIComponent(q):mode==='trending'?'toptrending/24h':'recent';
@@ -37,17 +39,17 @@ export default async function handler(req,res){
  if(chain!=='all'&&!Object.hasOwn(chains,chain))return res.status(400).json({error:'Unsupported network'});
  try{
  if(mode==='new'||mode==='trending'){
- if(chain==='solana'||chain==='all'){
+ if(chain==='solana'){
  try{const j=await jupFeed(mode,q);if(j.pairs.length){res.set('Cache-Control','public,max-age=20');return res.json(j)}}catch(e){console.warn('DEX Jupiter feed',String(e.message).slice(0,100))}
  }
  const base=chain==='all'?gecko+'/networks':gecko+'/networks/'+chains[chain][0];
  let data;try{data=await request(base+'/'+(mode==='new'?'new_pools':'trending_pools')+'?include=base_token,quote_token,network',60000)}catch{
- const profiles=await request(dex+(mode==='new'?'/token-profiles/latest/v1':'/token-boosts/top/v1'),90000);
+ let profiles;try{profiles=await request(dex+(mode==='new'?'/token-profiles/latest/v1':'/token-boosts/top/v1'),90000)}catch(e){if(chain==='all')return res.json(await jupFeed(mode,q));throw e}
  const groups={};for(const p of (Array.isArray(profiles)?profiles:[])){if(!Object.hasOwn(chains,p.chainId)||(chain!=='all'&&p.chainId!==chain)||!addr(p.chainId,p.tokenAddress))continue;(groups[p.chainId]??=new Set()).add(p.tokenAddress)}
  const chunks=await Promise.allSettled(Object.entries(groups).map(([c,addresses])=>request(dex+'/tokens/v1/'+c+'/'+[...addresses].slice(0,20).join(','),90000)));
  const unique=new Map();for(const result of chunks){if(result.status!=='fulfilled'||!Array.isArray(result.value))continue;for(const p of result.value.map(market)){if(Object.hasOwn(chains,p.chain)&&addr(p.chain,p.address)&&addr(p.chain,p.pair))unique.set(p.chain+':'+p.pair,p)}}
  const pairs=[...unique.values()].sort((a,b)=>mode==='new'?(b.created||0)-(a.created||0):(b.volume||0)-(a.volume||0)).slice(0,60);
- if(!pairs.length)throw Error('Fallback empty');
+ if(!pairs.length){if(chain==='all')return res.json(await jupFeed(mode,q));throw Error('Fallback empty')}
  return res.json({pairs,source:mode==='new'?'DEX Screener: latest profiles (not new-pool feed)':'DEX Screener: paid boosts (not trending rank)',fallback:true,asOf:new Date().toISOString()});
  }
  const inc=new Map((data.included||[]).map(x=>[x.id,x]));

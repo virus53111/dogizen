@@ -43,3 +43,6 @@ Previous DEX terminal confirmed live on domain; search API returned data, GeckoT
 
 ## Market reliability / fee configuration — 2026-12-03
 Live quote test returned 689556 USDC base units for 0.01 SOL, no transaction. Render has EVM fee wallet and Solana owner wallet; Jupiter referral account and 0x key still required. Jupiter order referral fee corrected to 50 bps, estimated operator share 40 bps. Added Jupiter token-level recent/trending feed for Solana/all fallback scope, token metadata lookup, explicit token-wide labels and public boolean fee readiness (no secret values), fixed quote button state. No live trades enabled. No paid services. Verify deployed endpoints and coverage; do not imply all-chain coverage for Solana feed.
+
+## Mobile-first redesign — 2026-12-03
+Rebuilt bilingual terminal with original compact mobile layout, bottom navigation, token images from whitelisted HTTPS provider CDNs with initial fallback, selected token metrics/price changes, quick buy/sell quote controls. On narrow screens less important table columns move to token detail. Fixed decimal display formatting. No wallet signing or real swaps; external exchange link only, no commission yet. Visual/browser testing and provider coverage still need verification.
