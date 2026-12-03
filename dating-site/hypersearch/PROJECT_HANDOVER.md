@@ -94,3 +94,7 @@ Funding uses independently loaded Binance, Bybit, Gate, OKX and Hyperliquid sour
 ## Terminal speed and search metadata — v17
 
 Removed the third-party chart frame, external chart link and DEX Screener API dependency from the terminal. Market and pool data use GeckoTerminal and Jupiter. The native canvas draws provider candles or aggregates observed recent trades as partial history. Chart requests start near the viewport and superseded requests are cancelled. Market data uses short request deadlines and a labeled session snapshot, and versioned static assets use long browser caching. Both language pages have reciprocal hreflang, self-canonicals, social metadata, structured data and short visible descriptions of available tools.
+
+## Candlestick recovery — v18
+
+The chart defaults to one hour and loads immediately on explicit token selection. The server can resolve token-level rows to pools using a second independent public provider and fetch pool candles if the primary provider fails. Sub-hour requests preserve the actual returned interval on screen if only hourly candles are available. Four-hour fallback candles aggregate observed hourly buckets. Empty results provide a retry action and never fabricate price history.

@@ -11,7 +11,7 @@ function storeFavorite(){if(!selected)return;const key=favoriteKey(selected);if(
 
 const valid=p=>p&&/^(solana|bsc|ethereum|base|arbitrum|polygon)$/.test(p.chain)&&typeof p.address==='string'&&typeof p.pair==='string'&&(p.chain==='solana'?/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(p.address)&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(p.pair):/^0x[a-fA-F0-9]{40}$/.test(p.address)&&/^0x[a-fA-F0-9]{40}$/.test(p.pair));
 async function get(m,chain,q='',extra={},signal){
- const deadline=AbortSignal.timeout(m==='chart'?4800:6500);
+ const deadline=AbortSignal.timeout(m==='chart'?9500:6500);
  const r=await fetch('/api/dex-terminal?'+new URLSearchParams({mode:m,chain,q,...extra}),{signal:signal?AbortSignal.any([signal,deadline]):deadline});
  if(!r.ok)throw Error('HTTP '+r.status);
  return r.json();
@@ -37,7 +37,7 @@ img.onerror=()=>{if(!fallback){fallback=true;img.src='/api/token-image?'+new URL
 img.src=url;
 }
 next();return box}
-function openToken(p){select(p);window.dispatchEvent(new CustomEvent('hs-view',{detail:'token'}));if(!matchMedia('(max-width:650px)').matches)document.getElementById('token-panel').scrollIntoView({behavior:'smooth',block:'start'})}
+function openToken(p){select(p,true);window.dispatchEvent(new CustomEvent('hs-view',{detail:'token'}));if(!matchMedia('(max-width:650px)').matches)document.getElementById('token-panel').scrollIntoView({behavior:'smooth',block:'start'})}
 const marketPeriods={m5:'5m',h1:'1h',h6:'6h',h24:'24h'};
 function marketChange(p,period){return p.changes?.[period]??(period==='h24'?p.change:null)}
 function render(){
@@ -120,20 +120,31 @@ async function load(){
   if(id===loadId)$('feedstatus').textContent=t('Источник недоступен. Старые данные не обновлены.','Source unavailable. Previous data not refreshed.');
  }finally{if(id===loadId)loading=false}
 }
-let chartSeq=0,chartTf='5m';
+let chartSeq=0,chartTf='1h';
 function draw(candles){const c=$('chart'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);if(!candles.length)return;const lo=Math.min(...candles.map(v=>v[3])),hi=Math.max(...candles.map(v=>v[2])),range=hi-lo||Math.max(Math.abs(hi)*.01,1e-12),priceHeight=h-100,volumeMax=Math.max(...candles.map(v=>v[5])),y=v=>14+(hi-v)/range*priceHeight;ctx.font='16px system-ui';ctx.textAlign='right';for(let i=0;i<5;i++){const pos=14+i*priceHeight/4;ctx.strokeStyle='#26313e';ctx.beginPath();ctx.moveTo(6,pos);ctx.lineTo(w-105,pos);ctx.stroke();ctx.fillStyle='#9aa5b1';ctx.fillText(price(hi-range*i/4),w-5,pos+5)}const step=(w-120)/candles.length;candles.forEach((v,i)=>{const x=8+(i+.5)*step,col=v[4]>=v[1]?'#bafe4d':'#ff6ebc';ctx.strokeStyle=ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,y(v[2]));ctx.lineTo(x,y(v[3]));ctx.stroke();ctx.fillRect(x-step*.32,Math.min(y(v[1]),y(v[4])),Math.max(1,step*.64),Math.max(1,Math.abs(y(v[1])-y(v[4]))));if(volumeMax>0){const bar=v[5]/volumeMax*48;ctx.fillStyle=col+'88';ctx.fillRect(x-step*.32,h-27-bar,Math.max(1,step*.64),bar)}});ctx.fillStyle='#9aa5b1';ctx.textAlign='left';ctx.fillText(new Date(candles[0][0]*1000).toLocaleString([],chartTf==='1d'||chartTf==='4h'?{month:'short',day:'numeric'}:{hour:'2-digit',minute:'2-digit'}),8,h-8);ctx.textAlign='right';ctx.fillText(new Date(candles.at(-1)[0]*1000).toLocaleString([],chartTf==='1d'||chartTf==='4h'?{month:'short',day:'numeric'}:{hour:'2-digit',minute:'2-digit'}),w-110,h-8)}
 let chartRequest;
+const chartCache=new Map();
 async function loadChart(p){
+ chartObserver?.disconnect();
  chartRequest?.abort();
  const controller=chartRequest=new AbortController(),id=++chartSeq,tf=chartTf,canvas=$('chart'),message=$('chartstatus');
+ const retry=$('chart-retry'),cacheKey=p.chain+':'+p.pair+':'+p.address+':'+tf;
+ const saved=chartCache.get(cacheKey);
+ const paint=(rows,actual,partial)=>{
+   canvas.hidden=false;draw(rows);
+   message.textContent=actual+' · '+(partial?t('Доступная часть истории','Available history only'):rows.length+' '+t('свечей','candles'))
+     +(actual!==tf?' · '+t('Резервный интервал','Fallback interval'):'');
+ };
+ retry.hidden=true;
+ document.querySelectorAll('[data-tf]').forEach(b=>b.classList.toggle('selected',b.dataset.tf===tf));
+ if(saved&&Date.now()-saved.at<45000){paint(saved.rows,saved.actual,saved.partial);return}
  canvas.hidden=true;
  message.textContent=t('Загрузка свечей…','Loading candles…');
- document.querySelectorAll('[data-tf]').forEach(b=>b.classList.toggle('selected',b.dataset.tf===tf));
  try{
-  let rows,partial=false;
+  let rows,partial=false,actual=tf;
   try {
    const result=await get('chart',p.chain,p.pair,{token:p.address,wide:p.tokenWide?'1':'0',tf},controller.signal);
-   rows=result.candles;partial=Boolean(result.partial);
+   rows=result.candles;partial=Boolean(result.partial);actual=result.tf||tf;
   } catch(error){if(controller.signal.aborted)throw error}
   if(!rows?.length){
    const g=await import('/gecko-data.mjs?v=17');
@@ -145,21 +156,23 @@ async function loadChart(p){
    }
   }
   if(id!==chartSeq)return;
-  if(!rows.length){message.textContent=t('Для этой пары пока нет свечей.','No candles available for this pair yet.');return}
-  canvas.hidden=false;draw(rows);
-  message.textContent=tf+' · '+(partial?t('Свечи по доступным сделкам','Candles from available trades'):rows.length+' '+t('свечей','candles'));
- }catch{if(id===chartSeq)message.textContent=t('Свечи временно недоступны.','Candles are temporarily unavailable.')}
+  if(!rows.length){message.textContent=t('Для этой пары пока нет свечей.','No candles available for this pair yet.');retry.hidden=false;return}
+  if(chartCache.size>=24)chartCache.delete(chartCache.keys().next().value);
+  chartCache.set(cacheKey,{at:Date.now(),rows,actual,partial});
+  paint(rows,actual,partial);
+ }catch{if(id===chartSeq){message.textContent=t('Свечи временно недоступны.','Candles are temporarily unavailable.');retry.hidden=false}}
 }
 const chartObserver='IntersectionObserver' in window?new IntersectionObserver(entries=>{
  if(entries.some(entry=>entry.isIntersecting)&&selected){chartObserver.disconnect();loadChart(selected)}
 },{rootMargin:'120px'}):null;
-function queueChart(p){
+function queueChart(p,immediate){
  chartRequest?.abort();chartSeq++;
- $('chart').hidden=true;$('chartstatus').textContent='—';
- if(chartObserver){chartObserver.disconnect();chartObserver.observe($('chartstatus'))}else loadChart(p);
+ $('chart').hidden=true;$('chart-retry').hidden=true;$('chartstatus').textContent='—';
+ if(chartObserver&&!immediate){chartObserver.disconnect();chartObserver.observe($('chartstatus'))}else loadChart(p);
 }
 document.querySelectorAll('[data-tf]').forEach(b=>b.onclick=()=>{chartTf=b.dataset.tf;if(selected)loadChart(selected)});
-async function select(p){selected=p;window.dispatchEvent(new CustomEvent('hs-pair',{detail:{chain:p.chain,address:p.address,symbol:p.symbol,decimals:p.decimals??null,pair:p.pair,tokenWide:Boolean(p.tokenWide)}}));const id=++detailId;render();syncFavorite();$('token-links').replaceChildren();for(const [key,label] of [['website',t('Сайт','Website')],['twitter','X'],['telegram','Telegram']]){try{const u=new URL(p.links?.[key]);if(u.protocol!=='https:'||u.username||u.password)continue;const a=el('a',label+' ↗');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';$('token-links').append(a)}catch{}}$('token-audit').replaceChildren();for(const [field,label] of [['mintAuthorityDisabled',t('Эмиссия отключена','Mint disabled')],['freezeAuthorityDisabled',t('Заморозка отключена','Freeze disabled')]]){if(typeof p[field]!=='boolean')continue;$('token-audit').append(el('span',label+': '+(p[field]?t('Да','Yes'):t('Нет','No')),p[field]?'':'down'))}$('detail-icon').replaceWith(Object.assign(logo(p,true),{id:'detail-icon'}));$('mcap').textContent=money(p.marketCap);$('detail-age').textContent=age(p.created);$('holders').textContent=p.holders??'—';$('periods').replaceChildren();for(const [key,label] of [['m5','5m'],['h1','1h'],['h6','6h'],['h24','24h']]){const v=p.changes?.[key],block=el('div','');block.append(el('small',label),el('b',pct(v),v>0?'up':v<0?'down':''));$('periods').append(block)}$('fast-buy').disabled=false;$('fast-sell').disabled=false;$('token-name').textContent=(p.symbol||'?')+' / '+(p.quote||'?');$('token-meta').textContent=p.name+' · '+p.chain+' · '+p.dex+(p.tokenWide?t(' · показатели токена, не отдельного пула',' · token-wide metrics, not individual pool'):'');$('token-price').textContent=price(p.price);$('token-change').textContent=pct(p.change);$('token-change').className=p.change>0?'up':p.change<0?'down':'';$('detail-liq').textContent=money(p.liquidity);$('detail-vol').textContent=money(p.volume);$('fdv').textContent=money(p.fdv);$('trades').textContent=(p.buys??'—')+' / '+(p.sells??'—');$('address').textContent=p.address;$('address').title=p.address;$('copy').disabled=false;$('scan').disabled=false;$('riskfields').replaceChildren();$('riskstatus').textContent=t('Проверка не выполнена','Not scanned');queueChart(p);$('scan').click();}
+$('chart-retry').onclick=()=>{if(selected)loadChart(selected)};
+async function select(p,immediateChart=false){selected=p;window.dispatchEvent(new CustomEvent('hs-pair',{detail:{chain:p.chain,address:p.address,symbol:p.symbol,decimals:p.decimals??null,pair:p.pair,tokenWide:Boolean(p.tokenWide)}}));const id=++detailId;render();syncFavorite();$('token-links').replaceChildren();for(const [key,label] of [['website',t('Сайт','Website')],['twitter','X'],['telegram','Telegram']]){try{const u=new URL(p.links?.[key]);if(u.protocol!=='https:'||u.username||u.password)continue;const a=el('a',label+' ↗');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';$('token-links').append(a)}catch{}}$('token-audit').replaceChildren();for(const [field,label] of [['mintAuthorityDisabled',t('Эмиссия отключена','Mint disabled')],['freezeAuthorityDisabled',t('Заморозка отключена','Freeze disabled')]]){if(typeof p[field]!=='boolean')continue;$('token-audit').append(el('span',label+': '+(p[field]?t('Да','Yes'):t('Нет','No')),p[field]?'':'down'))}$('detail-icon').replaceWith(Object.assign(logo(p,true),{id:'detail-icon'}));$('mcap').textContent=money(p.marketCap);$('detail-age').textContent=age(p.created);$('holders').textContent=p.holders??'—';$('periods').replaceChildren();for(const [key,label] of [['m5','5m'],['h1','1h'],['h6','6h'],['h24','24h']]){const v=p.changes?.[key],block=el('div','');block.append(el('small',label),el('b',pct(v),v>0?'up':v<0?'down':''));$('periods').append(block)}$('fast-buy').disabled=false;$('fast-sell').disabled=false;$('token-name').textContent=(p.symbol||'?')+' / '+(p.quote||'?');$('token-meta').textContent=p.name+' · '+p.chain+' · '+p.dex+(p.tokenWide?t(' · показатели токена, не отдельного пула',' · token-wide metrics, not individual pool'):'');$('token-price').textContent=price(p.price);$('token-change').textContent=pct(p.change);$('token-change').className=p.change>0?'up':p.change<0?'down':'';$('detail-liq').textContent=money(p.liquidity);$('detail-vol').textContent=money(p.volume);$('fdv').textContent=money(p.fdv);$('trades').textContent=(p.buys??'—')+' / '+(p.sells??'—');$('address').textContent=p.address;$('address').title=p.address;$('copy').disabled=false;$('scan').disabled=false;$('riskfields').replaceChildren();$('riskstatus').textContent=t('Проверка не выполнена','Not scanned');queueChart(p,immediateChart);$('scan').click();}
 
 function riskBadge(label,level){
  const badge=$('token-risk-badge');

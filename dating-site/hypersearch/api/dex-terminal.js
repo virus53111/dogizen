@@ -1,4 +1,5 @@
 import {marketUrl,poolUrl,chartUrl,tradeUrl,validInterval,pairs as geckoPairs,resolvePool,candles,tradeCandles} from '../public/gecko-data.mjs';
+import {resolveBackupPool,backupCandles} from './chart-fallback.mjs';
 export const access='public';
 export const methods=['GET'];
 const go='https://api.gopluslabs.io/api/v1';
@@ -87,12 +88,25 @@ export default async function handler(req,res){
  if(chain==='all'||!addr(chain,q))return res.status(400).json({error:'Invalid pair address'});
  const token=String(req.query.token||''),tf=String(req.query.tf||'5m');
  if(!validInterval(tf)||!addr(chain,token))return res.status(400).json({error:'Invalid chart request'});
- const pair=req.query.wide==='1'?resolvePool(await request(poolUrl(chain,token),60000),chain,token):q;
+ let pair=q;
+ if(req.query.wide==='1'){
+   pair=await Promise.any([
+     request(poolUrl(chain,token),60000,2500).then(d=>resolvePool(d,chain,token)||Promise.reject(Error('Pool missing'))),
+     resolveBackupPool(request,chain,token).then(p=>p||Promise.reject(Error('Pool missing')))
+   ]).catch(()=>null);
+ }
  if(!pair)return res.json({candles:[],pair:null,reason:'pool_not_found'});
- res.set('Cache-Control','public,max-age=30');
- const history=await request(chartUrl(chain,pair,token,tf),60000,2400).then(candles).catch(()=>[]);
- if(history.length)return res.json({candles:history,pair,tf});
- return res.json({candles:tradeCandles(await request(tradeUrl(chain,pair),30000,2400),chain,token,tf),pair,tf,partial:true});
+ const effective=['1m','5m','15m'].includes(tf)?'1h':tf;
+ const primary=request(chartUrl(chain,pair,token,tf),60000,2400).then(candles).catch(()=>[]);
+ const backup=backupCandles(request,chain,pair,token,effective).catch(()=>[]);
+ const history=await primary;
+ if(history.length){res.set('Cache-Control','public,max-age=30');return res.json({candles:history,pair,tf})}
+ const derived=request(tradeUrl(chain,pair),30000,2000).then(d=>tradeCandles(d,chain,token,tf)).catch(()=>[]);
+ const [fallback,sample]=await Promise.all([backup,derived]);
+ if(sample.length||fallback.length)res.set('Cache-Control','public,max-age=30');
+ if(sample.length>=3||sample.length&&!fallback.length)return res.json({candles:sample,pair,tf,partial:true});
+ if(fallback.length)return res.json({candles:fallback,pair,tf:effective,partial:effective==='1d'||effective==='4h'});
+ return res.json({candles:[],pair,reason:'history_unavailable'});
  }
  return res.status(400).json({error:'Unknown mode'});
  }catch(e){console.warn('DEX provider failure',mode,chain,String(e.message).slice(0,120));return res.status(503).json({error:'Data provider unavailable. No fabricated data.',source:mode==='risk'?'GoPlus':'GeckoTerminal / Jupiter'})}
