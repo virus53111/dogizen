@@ -1,6 +1,6 @@
 import {cachedChart} from './chart-cache.mjs';
 import {marketUrl,poolUrl,chartUrl,tradeUrl,validInterval,pairs as geckoPairs,resolvePool,candles,tradeCandles} from '../public/gecko-data.mjs';
-import {resolveBackupPool,backupCandles} from './chart-fallback.mjs';
+import {resolveBackupPool,backupCandles,searchBackupPools} from './chart-fallback.mjs';
 export const access='public';
 export const methods=['GET'];
 const go='https://api.gopluslabs.io/api/v1';
@@ -47,6 +47,14 @@ async function marketData(mode,chain,q){
  const pools=request(marketUrl(mode,chain,q),mode==='search'?30000:60000)
    .then(data=>geckoPairs(data,chain).map(p=>({...p,icon:image(p.icon)}))).catch(()=>null);
  const [primary,jupiter]=await Promise.all([pools,sol]);
+ if(mode==='search'&&!primary?.length&&!jupiter?.pairs?.length){
+  const candidates=(chain==='all'?Object.keys(chains):[chain]).filter(name=>addr(name,q));
+  if(candidates.length){
+   const matches=await Promise.allSettled(candidates.map(name=>searchBackupPools(request,name,q)));
+   const pairs=matches.flatMap(result=>result.status==='fulfilled'?result.value:[]);
+   if(pairs.length)return {pairs,source:'On-chain pool index',fallback:true,asOf:new Date().toISOString()};
+  }
+ }
  if(!primary?.length&&jupiter)return jupiter;
  if(!primary||!primary.length&&mode!=='search')throw Error('Market feed unavailable');
  const seen=new Set(primary.map(p=>keyOf(p.chain,p.address)));

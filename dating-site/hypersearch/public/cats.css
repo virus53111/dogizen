@@ -114,6 +114,8 @@ tbody tr[aria-selected=true] td { border-top-color: #a2c652; }
 .risk-badge[data-level="high"] { border-color:#ff6ebc; color:#ffd0e8; background:#4d183b; }
 .risk-badge[data-level="review"] { border-color:#cf9e49; color:#ffe0a2; }
 .home-link { white-space:nowrap; }
+.chart-shortcuts { display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:0 12px 9px; color:var(--muted); font-size:11px; }
+.chart-shortcuts button { padding:4px 8px; font-size:11px; }
 .chart-controls { display:grid; gap:5px; margin:5px 0 8px; }
 .chart-controls[hidden] { display:none; }
 .chart-buttons { display:flex; flex-wrap:wrap; gap:5px; }

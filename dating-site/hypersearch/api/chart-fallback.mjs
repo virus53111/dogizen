@@ -8,6 +8,22 @@ export async function resolveBackupPool(request,chain,token){
   const data=await request(network(chain)+'/pools/search?'+query,180000,2800);
   return (data.results||[]).find(p=>p.chain===chain&&address(chain,p.id)&&p.tokens?.some(t=>matches(chain,t.id,token)))?.id;
 }
+export async function searchBackupPools(request,chain,token){
+  const query=new URLSearchParams({token_address:token,limit:8,order_by:'liquidity_usd',sort:'desc',detailed:'true'});
+  const data=await request(network(chain)+'/pools/search?'+query,60000,2800);
+  return (data.results||[]).flatMap(p=>{
+    if(p.chain!==chain||!address(chain,p.id)||!Array.isArray(p.tokens))return [];
+    const base=p.tokens.find(t=>matches(chain,t.id,token));
+    if(!base)return [];
+    const sameBase=matches(chain,p.base_token_id||p.tokens[0]?.id,token);
+    const other=p.tokens.find(t=>address(chain,t.id)&&!matches(chain,t.id,token));
+    const changes=sameBase?Object.fromEntries([['m5','5m'],['h1','1h'],['h6','6h'],['h24','24h']].map(([key,interval])=>[key,number(p['price_change_percentage_'+interval])])):{};
+    return [{chain,pair:p.id,address:base.id,dex:String(p.dex_name||p.dex_id||'').slice(0,65),
+      symbol:String(base.symbol||base.id.slice(0,6)).slice(0,50),name:String(base.name||base.symbol||base.id).slice(0,150),
+      quote:String(other?.symbol||'').slice(0,25),liquidity:number(p.liquidity_usd),volume:number(p.volume_usd_24h),
+      price:sameBase?number(p.price_usd):null,changes,change:changes.h24??null,created:number(Date.parse(p.created_at))}];
+  });
+}
 
 export async function backupCandles(request,chain,pair,token,tf){
   const base=network(chain)+'/pools/'+encodeURIComponent(pair);

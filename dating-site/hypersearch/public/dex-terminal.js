@@ -3,7 +3,7 @@ const en=document.documentElement.lang==='en', $=id=>document.getElementById(id)
 const dict={markets:'Markets',radar:'Radar',mining:'Mining',refresh:'Refresh',title:'The onchain market, live.',subtitle:'Discover new pools, explore pairs and inspect contract risks in one terminal.',coverage:'Market sample, not the complete blockchain stream',pairs:'Pairs in sample',liq:'Sample liquidity',vol:'24h volume',networks:'Supported networks',new:'New pools',trending:'Trending',search:'Search',all:'All networks',find:'Find',minliq:'Min. liquidity',token:'Token',age:'Age',price:'Price',liqshort:'Liquidity',volshort:'Volume',disclaimer:'New tokens can lose all value. Paid promotion is not a quality check.',selected:'SELECTED PAIR',trades:'Buys / sells 24h',copy:'Copy',risk:'Contract risks',scan:'Check contract',risknote:'No detected risk is not proof of safety. Unknown data is not marked safe.',swap:'Token swap',buy:'Buy',sell:'Sell',fee:'Proposed Murdilimax fee: 0.3%. Not charged now.',swapnote:'Swaps disabled pending aggregator setup, security checks, fee recipient and legal review. No funds or keys requested.',externalswap:'Open third-party exchange ↗',footer:'Market data: GeckoTerminal and Jupiter. Risks: GoPlus. Not financial advice.'};
 if(en){document.querySelectorAll('[data-i]').forEach(e=>{e.textContent=dict[e.dataset.i]||e.textContent});$('query').placeholder='Symbol / contract address'}
 const t=(ru,eng)=>en?eng:ru, fmt=new Intl.NumberFormat(en?'en-US':'ru-RU',{notation:'compact',maximumFractionDigits:2}), money=n=>n==null?'—':'$'+fmt.format(n), price=n=>n==null?'—':'$'+Number(n).toLocaleString('en-US',{maximumSignificantDigits:6,useGrouping:false}), pct=n=>n==null?'—':(n>0?'+':'')+n.toFixed(2)+'%', age=n=>n==null?'—':(Date.now()-n<3600000?Math.max(0,Math.floor((Date.now()-n)/60000))+'m':Date.now()-n<86400000?Math.floor((Date.now()-n)/3600000)+'h':Math.floor((Date.now()-n)/86400000)+'d');
-let mode='new',pairs=[],selected=null,loadId=0,detailId=0,loading=false;
+let mode='new',pairs=[],selected=null,loadId=0,detailId=0,manualSelection=0,loading=false;
 let favorites={};try{const v=JSON.parse(localStorage.getItem('hs-favorites-v1')||'{}');if(v&&typeof v==='object'&&!Array.isArray(v))favorites=v}catch{}
 const favoriteKey=p=>p.chain+':'+p.address;
 function syncFavorite(){const b=$('favorite');if(!b)return;b.disabled=!selected;const active=Boolean(selected&&favorites[favoriteKey(selected)]);b.textContent=active?'★':'☆';b.setAttribute('aria-pressed',String(active));}
@@ -37,7 +37,7 @@ img.onerror=()=>{if(!fallback){fallback=true;img.src='/api/token-image?'+new URL
 img.src=url;
 }
 next();return box}
-function openToken(p){select(p,true);window.dispatchEvent(new CustomEvent('hs-view',{detail:'token'}));if(!matchMedia('(max-width:650px)').matches)document.getElementById('token-panel').scrollIntoView({behavior:'smooth',block:'start'})}
+function openToken(p){manualSelection++;select(p,true);window.dispatchEvent(new CustomEvent('hs-view',{detail:'token'}));if(!matchMedia('(max-width:650px)').matches)document.getElementById('token-panel').scrollIntoView({behavior:'smooth',block:'start'})}
 const marketPeriods={m5:'5m',h1:'1h',h6:'6h',h24:'24h'};
 function marketChange(p,period){return p.changes?.[period]??(period==='h24'?p.change:null)}
 function render(){
@@ -79,7 +79,7 @@ function applyMarket(data,chain,requestedMode,stored=false,keepSelection=false){
  if(!stored&&pairs.length&&(!selected||!keepSelection&&!pairs.some(p=>p.chain===selected.chain&&p.pair===selected.pair)))select(pairs[0]);
 }
 async function load(keepSelection=false){
- const id=++loadId,requestedMode=mode,chain=$('chain').value,q=$('query').value.trim();
+ const id=++loadId,requestedMode=mode,chain=$('chain').value,q=$('query').value.trim(),choice=manualSelection;
  marketRequest?.abort();
  if(mode==='favorites'){
   loading=false;
@@ -102,7 +102,7 @@ async function load(keepSelection=false){
   let data;
   try {data=await get(requestedMode,chain,q,{},controller.signal)} catch (error) {if(controller.signal.aborted)throw error}
   if(!data?.pairs?.length||chain==='all'&&data.pairs.every(p=>p.chain==='solana')){
-   if(data?.pairs?.length&&id===loadId)applyMarket(data,chain,requestedMode,false,keepSelection);
+   if(data?.pairs?.length&&id===loadId)applyMarket(data,chain,requestedMode,false,keepSelection||choice!==manualSelection);
    try {
     const g=await import('/gecko-data.mjs?v=17');
     const direct=g.pairs(await providerJson(g.marketUrl(requestedMode,chain,q),controller.signal),chain);
@@ -114,7 +114,7 @@ async function load(keepSelection=false){
   }
   if(id!==loadId)return;
   if(!data)throw Error('Market unavailable');
-  applyMarket(data,chain,requestedMode,false,keepSelection);
+  applyMarket(data,chain,requestedMode,false,keepSelection||choice!==manualSelection);
   if(cached&&pairs.length){try{sessionStorage.setItem(cacheKey,JSON.stringify({...data,pairs}))}catch{}}
  }catch{
   if(id===loadId)$('feedstatus').textContent=t('Источник недоступен. Старые данные не обновлены.','Source unavailable. Previous data not refreshed.');
@@ -224,7 +224,12 @@ function queueChart(p,immediate){
  if(chartObserver&&!immediate){chartObserver.disconnect();chartObserver.observe($('chartstatus'))}else loadChart(p);
 }
 document.querySelectorAll('[data-tf]').forEach(b=>b.onclick=()=>{chartTf=b.dataset.tf;if(selected)loadChart(selected)});
-$('chart-retry').onclick=()=>{if(selected)loadChart(selected)};
+$('chart-retry').onclick=()=>{if(selected)loadChart(selected,true)};
+const chartShortcuts={
+ sol:{chain:'solana',address:'So11111111111111111111111111111111111111112',pair:'Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE',symbol:'SOL',name:'Wrapped SOL',quote:'USDC',dex:'Orca',decimals:9},
+ eth:{chain:'base',address:'0x4200000000000000000000000000000000000006',pair:'0x6c561b446416e1a00e8e93e221854d6ea4171372',symbol:'WETH',name:'Wrapped Ether',quote:'USDC',dex:'Uniswap V3',decimals:18}
+};
+document.querySelectorAll('[data-chart-shortcut]').forEach(button=>button.onclick=()=>openToken(chartShortcuts[button.dataset.chartShortcut]));
 async function select(p,immediateChart=false){selected=p;window.dispatchEvent(new CustomEvent('hs-pair',{detail:{chain:p.chain,address:p.address,symbol:p.symbol,decimals:p.decimals??null,pair:p.pair,tokenWide:Boolean(p.tokenWide)}}));const id=++detailId;render();syncFavorite();$('token-links').replaceChildren();for(const [key,label] of [['website',t('Сайт','Website')],['twitter','X'],['telegram','Telegram']]){try{const u=new URL(p.links?.[key]);if(u.protocol!=='https:'||u.username||u.password)continue;const a=el('a',label+' ↗');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';$('token-links').append(a)}catch{}}$('token-audit').replaceChildren();for(const [field,label] of [['mintAuthorityDisabled',t('Эмиссия отключена','Mint disabled')],['freezeAuthorityDisabled',t('Заморозка отключена','Freeze disabled')]]){if(typeof p[field]!=='boolean')continue;$('token-audit').append(el('span',label+': '+(p[field]?t('Да','Yes'):t('Нет','No')),p[field]?'':'down'))}$('detail-icon').replaceWith(Object.assign(logo(p,true),{id:'detail-icon'}));$('mcap').textContent=money(p.marketCap);$('detail-age').textContent=age(p.created);$('holders').textContent=p.holders??'—';$('periods').replaceChildren();for(const [key,label] of [['m5','5m'],['h1','1h'],['h6','6h'],['h24','24h']]){const v=p.changes?.[key],block=el('div','');block.append(el('small',label),el('b',pct(v),v>0?'up':v<0?'down':''));$('periods').append(block)}$('fast-buy').disabled=false;$('fast-sell').disabled=false;$('token-name').textContent=(p.symbol||'?')+' / '+(p.quote||'?');$('token-meta').textContent=p.name+' · '+p.chain+' · '+p.dex+(p.tokenWide?t(' · показатели токена, не отдельного пула',' · token-wide metrics, not individual pool'):'');$('token-price').textContent=price(p.price);$('token-change').textContent=pct(p.change);$('token-change').className=p.change>0?'up':p.change<0?'down':'';$('detail-liq').textContent=money(p.liquidity);$('detail-vol').textContent=money(p.volume);$('fdv').textContent=money(p.fdv);$('trades').textContent=(p.buys??'—')+' / '+(p.sells??'—');$('address').textContent=p.address;$('address').title=p.address;$('copy').disabled=false;$('scan').disabled=false;$('riskfields').replaceChildren();$('riskstatus').textContent=t('Проверка не выполнена','Not scanned');queueChart(p,immediateChart);$('scan').click();}
 
 function riskBadge(label,level){
