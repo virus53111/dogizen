@@ -1,0 +1,91 @@
+:root {
+  --bg: #0c0819;
+  --p: #151027;
+  --raised: #23183d;
+  --line: #392958;
+  --text: #fcf3ff;
+  --muted: #b7a8cb;
+  --accent: #c8ff43;
+  --green: #bafe4d;
+  --red: #ff6ebc;
+  --blue: #a9bdff;
+}
+
+body { background: radial-gradient(ellipse at 50% 0, #24133d, transparent 620px), var(--bg); }
+header { background: #100a20f5; border-color: #543175; }
+.brand svg { filter: drop-shadow(0 0 7px #d259fc85); }
+.brand .accent, .market-banner-title h1 span { color: #ff6dc7; }
+.desktop-nav a { padding: 6px 12px; }
+.desktop-nav a.active, .langs a[aria-current] {
+  background: #6720ad;
+  color: #fff;
+  border-radius: 20px;
+}
+.topright { gap: 8px; }
+.wallet-shortcut {
+  background: var(--accent);
+  color: #171d08;
+  border-radius: 20px;
+  padding: 7px 12px;
+  font-weight: 800;
+}
+.wallet-shortcut:hover { color: #171d08; background: #e2ff99; }
+.market-head {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  min-height: clamp(150px, 14vw, 212px);
+  padding: 20px 10px;
+  border: 1px solid #9a48c7;
+  background: #170b32 url('/cats-banner.jpg') center 50% / cover no-repeat;
+  box-shadow: inset 0 0 22px #b632b055, 0 8px 26px #0a0318;
+}
+.market-head::before {
+  inset: 0;
+  opacity: 1;
+  transform: none;
+  background: linear-gradient(90deg, transparent 16%, #160926e8 40% 60%, transparent 84%);
+}
+.market-banner-title h1 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(26px, 4vw, 58px);
+  font-style: italic;
+  letter-spacing: -.05em;
+  text-shadow: 0 0 23px #d656f0aa, 0 2px 6px #000;
+}
+.market-banner-title p { margin: 6px 0; color: #f9defa; }
+.market-head .source { background: #110b24e8; border-color: #6a4083; color: #e7d4ee; }
+.metrics article, .panel { background: linear-gradient(155deg, #1d1535, #130f26 58%); }
+.detail { border-color: #8140a1; box-shadow: 0 0 20px #c646f126; }
+th, .amount-box, .periods div, canvas { background: #120e24; }
+.tabs button.selected {
+  background: var(--accent);
+  border-color: #eeffa5;
+  color: #141b0c;
+  border-radius: 18px;
+}
+tbody tr:hover, tbody tr[aria-selected=true] { background: #28223b; }
+tbody tr[aria-selected=true] td { border-top-color: #a2c652; }
+.trade-buttons button:first-child, .quick-actions button:first-child, #quote-go, #jup-open {
+  background: linear-gradient(#e7ff83, #a5e900);
+  border-color: #e4ff7c;
+  color: #171e08;
+}
+.trade-buttons button:last-child, .quick-actions button:last-child {
+  background: linear-gradient(#e855b9, #be197a);
+  border-color: #ff9add;
+  color: #fff;
+}
+.mobile-nav { background: #170f2af5; }
+@media (min-width: 1051px) {
+  .table-wrap { max-height: min(62vh, 680px); overflow: auto; }
+  thead th { position: sticky; top: 0; z-index: 1; }
+}
+@media (max-width: 650px) {
+  .market-head { min-height: 135px; background-size: auto 135%; }
+  .market-head::before { background: radial-gradient(ellipse, #160926ea 25%, #1609264f 75%); }
+  .market-head .source { text-align: center; }
+  .wallet-shortcut { font-size: 11px; padding: 6px 8px; }
+}
