@@ -80,3 +80,7 @@ On production, both v11 pages loaded. During the check, EVM trending feeds retur
 ## Market ranking and chart volume — v13
 
 The RU/EN market tables can rank their current provider sample by positive or negative price change, 24-hour volume, liquidity, market cap, age and 24-hour transaction count. The change column and gainer/loser ranking follow the selected 5m, 1h, 6h or 24h period. Unknown scores are sorted last, and the volume filter works alongside the existing liquidity filter. Charts support 4h and daily candles and draw provider-reported volume when available.
+
+## Market radar — v14
+
+The RU/EN terminal adds funding rates from Binance and Bybit, Bybit listing announcements, one-hour price movements in the loaded market sample, same-contract DEX pool price comparisons, and recent on-chain buys/sells. Prices in the pool comparison omit fee and slippage estimates. Trade direction is derived from the exact selected token address. The dedicated API bounds cache entries, upstream requests and returned rows. Each panel can show unavailable data independently. Validate provider reachability from production because exchange endpoints can vary by region.
