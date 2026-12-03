@@ -145,7 +145,7 @@ export default async function handler(req,res){
  }
  if(mode==='chart'){
  if(chain==='all'||!addr(chain,q))return res.status(400).json({error:'Invalid pair address'});
- const token=String(req.query.token||''),wide=req.query.wide==='1',tf=String(req.query.tf||'5m'),frames={'1m':['minute',1],'5m':['minute',5],'15m':['minute',15],'1h':['hour',1]};
+ const token=String(req.query.token||''),wide=req.query.wide==='1',tf=String(req.query.tf||'5m'),frames={'1m':['minute',1],'5m':['minute',5],'15m':['minute',15],'1h':['hour',1],'4h':['hour',4],'1d':['day',1]};
  if(!Object.hasOwn(frames,tf)||!addr(chain,token))return res.status(400).json({error:'Invalid chart request'});
  const [unit,aggregate]=frames[tf];let pair=wide?null:q,embedPair=wide?null:q;
  if(wide){

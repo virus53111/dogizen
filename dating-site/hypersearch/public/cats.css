@@ -79,6 +79,10 @@ tbody tr[aria-selected=true] td { border-top-color: #a2c652; }
   color: #fff;
 }
 .mobile-nav { background: #170f2af5; }
+.filters { justify-content: flex-start; }
+.filters label { display: flex; align-items: center; gap: 4px; }
+.filters #feedstatus { margin-inline-start: auto; }
+.chart-toolbar { flex-wrap: wrap; }
 @media (min-width: 1051px) {
   .table-wrap { max-height: min(62vh, 680px); overflow: auto; }
   thead th { position: sticky; top: 0; z-index: 1; }

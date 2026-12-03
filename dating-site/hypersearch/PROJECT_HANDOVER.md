@@ -76,3 +76,7 @@ The public swap status confirmed EVM key and recipient configuration with 30 bps
 The RU and EN terminal now use the Murdilimax brand, a new market icon, and a lightweight CSS radar illustration. GeckoTerminal attempts a second page and deduplicates pools. When the all-networks feed falls back to DEX Screener, it also attempts to include Jupiter Solana tokens and labels the sources. Jupiter trading remains available without a Murdilimax fee while referral configuration is absent. Native 0x execution and on-chain fee receipt still require verification.
 
 On production, both v11 pages loaded. During the check, EVM trending feeds returned HTTP 503 and all networks fell back to Jupiter. A second EVM fallback uses the Uniswap default token list for addresses, then reads actual DEX Screener market data in bounded per-chain batches. It selects the deepest reported pool per tracked token and labels the results as listed tokens.
+
+## Market ranking and chart volume — v13
+
+The RU/EN market tables can rank their current provider sample by positive or negative price change, 24-hour volume, liquidity, market cap, age and 24-hour transaction count. The change column and gainer/loser ranking follow the selected 5m, 1h, 6h or 24h period. Unknown scores are sorted last, and the volume filter works alongside the existing liquidity filter. Charts support 4h and daily candles and draw provider-reported volume when available.
