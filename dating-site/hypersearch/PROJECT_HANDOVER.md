@@ -52,3 +52,6 @@ Version 4 deployment verified live, both languages and Solana API with real icon
 
 ## 0x quote verification — 2026-12-03
 Render key configuration confirmed live; public indicative 0x BSC quote for 0.01 BNB returned 5.401534746518058720 USDT and integrator fee 0.016277854585187538 USDT (no transaction). Added read-only ERC-20 precision lookup, blocked sell estimation when precision unknown, quick buy amount controls, explicit minimum output and fee breakdown. No live swaps, approvals or signing enabled. Jupiter referral account still missing. Validate current build, provider RPC and fee details before real trading. No paid services.
+
+## BNB transaction preflight — 2026-12-03
+Version 6 live; read-only BSC USDT decimals endpoint returned 18; fee status confirmed 0x key + recipient configured. Added POST /api/swap-check to request firm 0x quote for connected wallet and report balance, allowance, simulation, expected target, fee, slippage validation. No calldata exposed; no allowance requests, signatures or broadcasts. BSC only, maximum 1% preflight slippage. Client invalidates quotes when account or chain changes; supports injected Solflare in addition to Phantom. End-to-end test still required, execution disabled. Jupiter referral deferred due to insufficient SOL. No paid services.
