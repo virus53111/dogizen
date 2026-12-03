@@ -82,8 +82,17 @@ export default async function handler(req,res){
  }
  if(mode==='chart'){
  if(chain==='all'||!addr(chain,q))return res.status(400).json({error:'Invalid pair address'});
- const data=await request(gecko+'/networks/'+chains[chain][0]+'/pools/'+encodeURIComponent(q)+'/ohlcv/hour?aggregate=1&limit=48&currency=usd&token=base',60000);
- const candles=(data.data?.attributes?.ohlcv_list||[]).filter(v=>Array.isArray(v)&&v.length>=6&&v.slice(0,6).every(Number.isFinite)).sort((a,b)=>a[0]-b[0]);return res.json({candles,source:'GeckoTerminal'});
+ const token=String(req.query.token||''),wide=req.query.wide==='1',tf=String(req.query.tf||'5m'),frames={'1m':['minute',1],'5m':['minute',5],'15m':['minute',15],'1h':['hour',1]};
+ if(!Object.hasOwn(frames,tf)||!addr(chain,token))return res.status(400).json({error:'Invalid chart request'});
+ const [unit,aggregate]=frames[tf];let pair=wide?null:q,embedPair=wide?null:q;
+ if(wide){
+ try{const rows=await request(dex+'/token-pairs/v1/'+chain+'/'+encodeURIComponent(token),60000);const matches=(Array.isArray(rows)?rows:[]).filter(p=>p.chainId===chain&&addr(chain,p.pairAddress)&&(chain==='solana'?p.baseToken?.address===token:String(p.baseToken?.address).toLowerCase()===token.toLowerCase()));matches.sort((a,b)=>(Number(b.liquidity?.usd)||0)-(Number(a.liquidity?.usd)||0));pair=matches[0]?.pairAddress||null;embedPair=pair}catch{}
+ if(!pair){try{const d=await request(gecko+'/networks/'+chains[chain][0]+'/tokens/'+encodeURIComponent(token)+'/pools',60000);pair=(d.data||[]).map(x=>x.attributes?.address).find(a=>addr(chain,a))||null}catch{}}
+ }
+ if(!pair)return res.json({candles:[],source:null,pair:null,embedPair:null,reason:'pool_not_found'});
+ try{const d=await request(gecko+'/networks/'+chains[chain][0]+'/pools/'+encodeURIComponent(pair)+'/ohlcv/'+unit+'?aggregate='+aggregate+'&limit=100&currency=usd&token='+encodeURIComponent(token),60000);
+ const candles=(d.data?.attributes?.ohlcv_list||[]).map(v=>Array.isArray(v)?v.slice(0,6).map(Number):[]).filter(v=>v.length===6&&v.every(Number.isFinite)&&v[0]>0&&v[1]>0&&v[2]>=Math.max(v[1],v[4])&&v[3]>0&&v[3]<=Math.min(v[1],v[4])&&v[5]>=0).sort((a,b)=>a[0]-b[0]);return res.json({candles,source:'GeckoTerminal',pair,embedPair,tf});
+ }catch{return res.json({candles:[],source:null,pair,embedPair,tf,reason:'history_unavailable'})}
  }
  return res.status(400).json({error:'Unknown mode'});
  }catch(e){console.warn('DEX provider failure',mode,chain,String(e.message).slice(0,120));return res.status(503).json({error:'Data provider unavailable. No fabricated data.',source:mode==='risk'?'GoPlus':mode==='search'?'DEX Screener':'GeckoTerminal'})}

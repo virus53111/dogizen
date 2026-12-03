@@ -55,3 +55,6 @@ Render key configuration confirmed live; public indicative 0x BSC quote for 0.01
 
 ## BNB transaction preflight — 2026-12-03
 Version 6 live; read-only BSC USDT decimals endpoint returned 18; fee status confirmed 0x key + recipient configured. Added POST /api/swap-check to request firm 0x quote for connected wallet and report balance, allowance, simulation, expected target, fee, slippage validation. No calldata exposed; no allowance requests, signatures or broadcasts. BSC only, maximum 1% preflight slippage. Client invalidates quotes when account or chain changes; supports injected Solflare in addition to Phantom. End-to-end test still required, execution disabled. Jupiter referral deferred due to insufficient SOL. No paid services.
+
+## Chart and trade access fixes — 2026-12-03
+User mobile screenshots showed missing chart and disabled Jupiter. Added selectable 1m/5m/15m/1h candles, token-to-pool resolution, verified pool embed fallback, no fabricated candles. Official Jupiter plugin available without referral fee, with explicit disclosure; external PancakeSwap and Uniswap links prefill token direction, no HyperSearch fee on these external trades. Native 0x execution remains disabled pending security and compliance review. No wallet signatures or transactions performed. Verify live chart responses and actual plugin opening on mobile wallet browser.
