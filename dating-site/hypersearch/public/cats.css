@@ -114,6 +114,17 @@ tbody tr[aria-selected=true] td { border-top-color: #a2c652; }
 .risk-badge[data-level="high"] { border-color:#ff6ebc; color:#ffd0e8; background:#4d183b; }
 .risk-badge[data-level="review"] { border-color:#cf9e49; color:#ffe0a2; }
 .home-link { white-space:nowrap; }
+.chart-controls { display:grid; gap:5px; margin:5px 0 8px; }
+.chart-controls[hidden] { display:none; }
+.chart-buttons { display:flex; flex-wrap:wrap; gap:5px; }
+.chart-buttons button { padding:5px 8px; font-size:11px; min-height:32px; }
+.chart-buttons button[aria-pressed=true] { border-color:#a6ce58; background:#283619; color:var(--accent); }
+.chart-buttons button[data-chart-indicator=sma][aria-pressed=true] { color:#ffd56a; border-color:#ffd56a; }
+.chart-buttons button[data-chart-indicator=ema][aria-pressed=true] { color:#beb9ff; border-color:#9b93ff; }
+.indicator-status, .chart-legend { color:var(--muted); font-size:10px; font-variant-numeric:tabular-nums; }
+.indicator-status:empty, .chart-legend:empty { display:none; }
+#chart { touch-action:none; cursor:grab; }
+#chart.chart-dragging { cursor:grabbing; }
 .token-icon { position:relative; }
 .token-icon img { position:absolute; inset:0; }
 .market-guide { margin-top:14px; padding:12px 16px; }
