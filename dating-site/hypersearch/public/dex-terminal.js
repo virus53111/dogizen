@@ -23,20 +23,58 @@ async function providerJson(url,signal){
 }
 function setMode(m){mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('selected',b.dataset.mode===m))}
 function el(tag,txt,cls){const x=document.createElement(tag);x.textContent=txt;if(cls)x.className=cls;return x}
-const logoMemory=new Map(),logoHosts=new Set(['static.datapi.jup.ag','coin-images.coingecko.com','assets.coingecko.com','www.geckoterminal.com']);
+const logoMemory=new Map(),logoHosts=new Set(['static.datapi.jup.ag','coin-images.coingecko.com','assets.coingecko.com','www.geckoterminal.com','assets.geckoterminal.com']);
 const logoKey=p=>p.chain+':'+(p.chain==='solana'?p.address:p.address.toLowerCase());
-function safeLogo(url){try{const u=new URL(url);if(u.protocol==='https:'&&logoHosts.has(u.hostname)&&!u.username&&!u.password&&!u.port&&u.href.length<=1200)return u.href}catch{}return null}
+function safeLogo(url){try{const u=new URL(url);if(u.protocol==='https:'&&logoHosts.has(u.hostname)&&!u.username&&!u.password&&!u.port&&u.href.length<=1200&&!/missing|placeholder/i.test(u.pathname))return u.href}catch{}return null}
 try{const rows=JSON.parse(localStorage.getItem('hs-token-logos-v2')||'[]');if(Array.isArray(rows))for(const row of rows.slice(-300)){if(Array.isArray(row)&&typeof row[0]==='string'&&safeLogo(row[1]))logoMemory.set(row[0],row[1])}}catch{}
 let saveLogosTimer;
 function rememberLogo(key,url){if(logoMemory.get(key)===url)return;logoMemory.delete(key);logoMemory.set(key,url);while(logoMemory.size>300)logoMemory.delete(logoMemory.keys().next().value);clearTimeout(saveLogosTimer);saveLogosTimer=setTimeout(()=>{try{localStorage.setItem('hs-token-logos-v2',JSON.stringify([...logoMemory]))}catch{}},300)}
 function logo(p,big=false){const initials=(p.symbol||'?').slice(0,2).toUpperCase(),box=el('div',initials,'token-icon'+(big?' big':'')),key=logoKey(p);
+box.dataset.tokenIcon=key;box.dataset.logoState='placeholder';
+box.style.setProperty('--token-hue',String([...key].reduce((n,c)=>(n*31+c.charCodeAt(0))%360,0)));
+box.title=t('Нет подтверждённого логотипа','No verified token logo');
 const urls=[...new Set([safeLogo(p.icon),safeLogo(logoMemory.get(key))].filter(Boolean))];let i=0;
 function next(){if(i>=urls.length)return;const url=urls[i++],img=document.createElement('img');img.alt='';img.decoding='async';img.referrerPolicy='no-referrer';if(!big)img.loading='lazy';let fallback=false;
-img.onload=()=>{rememberLogo(key,url);box.replaceChildren(img)};if(!big)box.append(img);
+img.onload=()=>{rememberLogo(key,url);box.replaceChildren(img);box.dataset.logoState='loaded';box.removeAttribute('title')};if(!big)box.append(img);
 img.onerror=()=>{if(!fallback){fallback=true;img.src='/api/token-image?'+new URLSearchParams({url});return}img.remove();next()};
 img.src=url;
 }
 next();return box}
+const iconChecks=new Map();
+async function hydrateLogos(items){
+ const groups=new Map(),now=Date.now();
+ for(const p of items){
+   const key=logoKey(p);
+   if(safeLogo(p.icon)||logoMemory.has(key)||(iconChecks.get(key)??0)>now)continue;
+   if(!groups.has(p.chain))groups.set(p.chain,new Map());
+   const group=groups.get(p.chain);
+   if(group.size>=20)continue;
+   group.set(key,p);
+   if(iconChecks.size>=500)iconChecks.delete(iconChecks.keys().next().value);
+   iconChecks.set(key,now+180000);
+ }
+ await Promise.allSettled([...groups].map(async([chain,group])=>{
+  const addresses=[...group.values()].map(p=>p.address);
+  let icons=[];
+  try {const d=await get('icons',chain,addresses.join(','));icons=d.icons||[]}catch{}
+  const found=new Map(icons.map(item=>[logoKey({chain,address:item.address}),safeLogo(item.icon)]));
+  const missing=addresses.filter(address=>!found.get(logoKey({chain,address})));
+  if(missing.length){
+   try {
+    const g=await import('/gecko-data.mjs?v=23'),controller=new AbortController();
+    const d=await providerJson(g.tokenImagesUrl(chain,missing),controller.signal);
+    for(const entry of g.tokenImages(d,chain,missing))found.set(logoKey({chain,address:entry.address}),safeLogo(entry.icon));
+   }catch{}
+  }
+  for(const box of document.querySelectorAll('[data-token-icon][data-logo-state="placeholder"]')){
+   const key=box.dataset.tokenIcon,p=group.get(key),icon=found.get(key);
+   if(!p||!icon)continue;
+   const replacement=logo({...p,icon},box.id==='detail-icon');
+   if(box.id)replacement.id=box.id;
+   box.replaceWith(replacement);
+  }
+ }));
+}
 function openToken(p){manualSelection++;select(p,true);window.dispatchEvent(new CustomEvent('hs-view',{detail:'token'}));if(!matchMedia('(max-width:650px)').matches)document.getElementById('token-panel').scrollIntoView({behavior:'smooth',block:'start'})}
 const marketPeriods={m5:'5m',h1:'1h',h6:'6h',h24:'24h'};
 function marketChange(p,period){return p.changes?.[period]??(period==='h24'?p.change:null)}
@@ -76,6 +114,7 @@ function applyMarket(data,chain,requestedMode,stored=false,keepSelection=false){
  $('updated').textContent=stored?t('Сохранённая выборка','Saved snapshot'):new Date(data.asOf).toLocaleTimeString()+' · '+data.source;
  $('feedstatus').textContent=(stored?t('Сохранено ранее: ','Saved earlier: '):t('Получено: ','Received: '))+pairs.length;
  render();
+ if(pairs.length)void hydrateLogos(pairs);
  if(!stored&&pairs.length&&(!selected||!keepSelection&&!pairs.some(p=>p.chain===selected.chain&&p.pair===selected.pair)))select(pairs[0]);
 }
 async function load(keepSelection=false){
@@ -104,7 +143,7 @@ async function load(keepSelection=false){
   if(!data?.pairs?.length||chain==='all'&&data.pairs.every(p=>p.chain==='solana')){
    if(data?.pairs?.length&&id===loadId)applyMarket(data,chain,requestedMode,false,keepSelection||choice!==manualSelection);
    try {
-    const g=await import('/gecko-data.mjs?v=17');
+    const g=await import('/gecko-data.mjs?v=23');
     const direct=g.pairs(await providerJson(g.marketUrl(requestedMode,chain,q),controller.signal),chain);
     if(direct.length){
      const seen=new Set(direct.map(logoKey));
@@ -161,7 +200,7 @@ async function loadChart(p,refreshOnly=false){
  chartObserver?.disconnect();
  chartRequest?.abort();
  const controller=chartRequest=new AbortController(),id=++chartSeq,tf=chartTf,canvas=$('chart'),message=$('chartstatus');
- const retry=$('chart-retry'),cacheKey=p.chain+':'+p.pair+':'+p.address+':'+tf;
+ const retry=$('chart-retry'),alternative=$('chart-other-pool'),cacheKey=p.chain+':'+p.pair+':'+p.address+':'+tf;
  const saved=restoredChart(cacheKey);
  const paint=(rows,actual,partial,pair,snapshot)=>{
    canvas.hidden=false;terminalChart.set(rows,actual,pair?{chain:p.chain,address:p.address,pair}:null);
@@ -169,7 +208,7 @@ async function loadChart(p,refreshOnly=false){
      +(actual!==tf?' · '+t('Резервный интервал','Fallback interval'):'')
      +(snapshot?' · '+t('Последний сохранённый снимок: ','Last saved snapshot: ')+new Date(snapshot).toLocaleString():'');
  };
- retry.hidden=true;
+ retry.hidden=true;alternative.hidden=true;
  document.querySelectorAll('[data-tf]').forEach(b=>b.classList.toggle('selected',b.dataset.tf===tf));
  if(saved){
    const recent=!refreshOnly&&Date.now()-saved.at<45000;
@@ -180,15 +219,24 @@ async function loadChart(p,refreshOnly=false){
    message.textContent=t('Загрузка свечей…','Loading candles…');
  }
  try{
-  let rows,partial=false,actual=tf,resolvedPair,observedAt=Date.now(),snapshot=false;
+  let rows,partial=false,actual=tf,resolvedPair,observedAt=Date.now(),snapshot=false,reason;
   try {
    const result=await get('chart',p.chain,p.pair,{token:p.address,wide:p.tokenWide?'1':'0',tf},controller.signal);
    rows=result.candles;partial=Boolean(result.partial);actual=result.tf||tf;resolvedPair=result.pair;
-   observedAt=result.observedAt||Date.now();snapshot=result.cache==='snapshot';
+   observedAt=result.observedAt||Date.now();snapshot=result.cache==='snapshot';reason=result.reason;
   } catch(error){if(controller.signal.aborted)throw error}
   if(!rows?.length){
-   const g=await import('/gecko-data.mjs?v=17');
-   const pair=p.tokenWide?g.resolvePool(await providerJson(g.poolUrl(p.chain,p.address),controller.signal),p.chain,p.address):p.pair;
+   const g=await import('/gecko-data.mjs?v=23');
+   let pair=resolvedPair||p.pair;
+   if(p.tokenWide&&!resolvedPair){
+    const options=[g.poolUrl(p.chain,p.address)];
+    if(g.key(p.chain,p.pair)!==g.key(p.chain,p.address))options.unshift(g.poolDetailsUrl(p.chain,p.pair));
+    pair=await Promise.any(options.map(url=>providerJson(url,controller.signal).then(data=>{
+     const candidate=g.resolvePool(data,p.chain,p.address);
+     if(!candidate)throw Error('Pool unavailable');
+     return candidate;
+    }))).catch(()=>null);
+   }
    resolvedPair=pair;
    rows=pair?await providerJson(g.chartUrl(p.chain,pair,p.address,tf),controller.signal).then(g.candles).catch(()=>[]):[];
    if(pair&&!rows.length&&!controller.signal.aborted){
@@ -198,7 +246,10 @@ async function loadChart(p,refreshOnly=false){
    observedAt=Date.now();snapshot=false;
   }
   if(id!==chartSeq)return;
-  if(!rows.length){if(!saved)message.textContent=t('Для этой пары пока нет свечей.','No candles available for this pair yet.');retry.hidden=false;return}
+  if(!rows.length){
+   if(!saved)message.textContent=reason==='pool_not_found'||!resolvedPair?t('Источники пока не подтвердили пул для этого токена.','Providers have not confirmed a pool for this token yet.'):t('Для этого пула пока нет свечей.','No candles are available for this pool yet.');
+   retry.hidden=false;alternative.hidden=false;return;
+  }
   if(saved?.actual===tf&&actual!==tf){
     paint(saved.rows,saved.actual,saved.partial,saved.pair,saved.at);
   }else if(!saved||observedAt>=saved.at){
@@ -206,31 +257,46 @@ async function loadChart(p,refreshOnly=false){
     paint(rows,actual,partial,resolvedPair,snapshot?observedAt:null);
   }
   if((actual!==tf||snapshot)&&resolvedPair){
-   import('/gecko-data.mjs?v=17').then(async g=>{
+   import('/gecko-data.mjs?v=23').then(async g=>{
     const exact=g.candles(await providerJson(g.chartUrl(p.chain,resolvedPair,p.address,tf),controller.signal));
     if(id!==chartSeq||!exact.length)return;
     saveChart(cacheKey,{at:Date.now(),rows:exact,actual:tf,partial:false,pair:resolvedPair});
     paint(exact,tf,false,resolvedPair);
    }).catch(()=>{});
   }
- }catch{if(id===chartSeq){if(!saved)message.textContent=t('Свечи временно недоступны.','Candles are temporarily unavailable.');retry.hidden=false}}
+ }catch{if(id===chartSeq){if(!saved)message.textContent=t('Свечи временно недоступны.','Candles are temporarily unavailable.');retry.hidden=false;alternative.hidden=false}}
 }
 const chartObserver='IntersectionObserver' in window?new IntersectionObserver(entries=>{
  if(entries.some(entry=>entry.isIntersecting)&&selected){chartObserver.disconnect();loadChart(selected)}
 },{rootMargin:'120px'}):null;
 function queueChart(p,immediate){
  chartRequest?.abort();chartSeq++;
- $('chart').hidden=true;terminalChart.clear();$('chart-retry').hidden=true;$('chartstatus').textContent='—';
+ $('chart').hidden=true;terminalChart.clear();$('chart-retry').hidden=true;$('chart-other-pool').hidden=true;$('chartstatus').textContent='—';
  if(chartObserver&&!immediate){chartObserver.disconnect();chartObserver.observe($('chartstatus'))}else loadChart(p);
 }
 document.querySelectorAll('[data-tf]').forEach(b=>b.onclick=()=>{chartTf=b.dataset.tf;if(selected)loadChart(selected)});
 $('chart-retry').onclick=()=>{if(selected)loadChart(selected,true)};
+$('chart-other-pool').onclick=async()=>{
+ const p=selected,id=chartSeq,chosen=$('chart-other-pool'),status=$('chartstatus');
+ if(!p)return;
+ chosen.disabled=true;
+ status.textContent=t('Ищем другую пару этого токена…','Looking for another pair for this token…');
+ try{
+  const found=(await get('search',p.chain,p.address)).pairs||[];
+  const next=found.filter(valid).filter(row=>!row.tokenWide&&logoKey(row)===logoKey(p)&&row.pair!==p.pair)
+    .sort((a,b)=>(b.liquidity??0)-(a.liquidity??0))[0];
+  if(id!==chartSeq)return;
+  if(next)openToken(next);
+  else status.textContent=t('Другой подтверждённый пул пока не найден.','No other verified pool was found.');
+ }catch{if(id===chartSeq)status.textContent=t('Поиск других пулов временно недоступен.','Pool search is temporarily unavailable.')}
+ finally{chosen.disabled=false}
+};
 const chartShortcuts={
  sol:{chain:'solana',address:'So11111111111111111111111111111111111111112',pair:'Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE',symbol:'SOL',name:'Wrapped SOL',quote:'USDC',dex:'Orca',decimals:9},
  eth:{chain:'base',address:'0x4200000000000000000000000000000000000006',pair:'0x6c561b446416e1a00e8e93e221854d6ea4171372',symbol:'WETH',name:'Wrapped Ether',quote:'USDC',dex:'Uniswap V3',decimals:18}
 };
 document.querySelectorAll('[data-chart-shortcut]').forEach(button=>button.onclick=()=>openToken(chartShortcuts[button.dataset.chartShortcut]));
-async function select(p,immediateChart=false){selected=p;window.dispatchEvent(new CustomEvent('hs-pair',{detail:{chain:p.chain,address:p.address,symbol:p.symbol,decimals:p.decimals??null,pair:p.pair,tokenWide:Boolean(p.tokenWide)}}));const id=++detailId;render();syncFavorite();$('token-links').replaceChildren();for(const [key,label] of [['website',t('Сайт','Website')],['twitter','X'],['telegram','Telegram']]){try{const u=new URL(p.links?.[key]);if(u.protocol!=='https:'||u.username||u.password)continue;const a=el('a',label+' ↗');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';$('token-links').append(a)}catch{}}$('token-audit').replaceChildren();for(const [field,label] of [['mintAuthorityDisabled',t('Эмиссия отключена','Mint disabled')],['freezeAuthorityDisabled',t('Заморозка отключена','Freeze disabled')]]){if(typeof p[field]!=='boolean')continue;$('token-audit').append(el('span',label+': '+(p[field]?t('Да','Yes'):t('Нет','No')),p[field]?'':'down'))}$('detail-icon').replaceWith(Object.assign(logo(p,true),{id:'detail-icon'}));$('mcap').textContent=money(p.marketCap);$('detail-age').textContent=age(p.created);$('holders').textContent=p.holders??'—';$('periods').replaceChildren();for(const [key,label] of [['m5','5m'],['h1','1h'],['h6','6h'],['h24','24h']]){const v=p.changes?.[key],block=el('div','');block.append(el('small',label),el('b',pct(v),v>0?'up':v<0?'down':''));$('periods').append(block)}$('fast-buy').disabled=false;$('fast-sell').disabled=false;$('token-name').textContent=(p.symbol||'?')+' / '+(p.quote||'?');$('token-meta').textContent=p.name+' · '+p.chain+' · '+p.dex+(p.tokenWide?t(' · показатели токена, не отдельного пула',' · token-wide metrics, not individual pool'):'');$('token-price').textContent=price(p.price);$('token-change').textContent=pct(p.change);$('token-change').className=p.change>0?'up':p.change<0?'down':'';$('detail-liq').textContent=money(p.liquidity);$('detail-vol').textContent=money(p.volume);$('fdv').textContent=money(p.fdv);$('trades').textContent=(p.buys??'—')+' / '+(p.sells??'—');$('address').textContent=p.address;$('address').title=p.address;$('copy').disabled=false;$('scan').disabled=false;$('riskfields').replaceChildren();$('riskstatus').textContent=t('Проверка не выполнена','Not scanned');queueChart(p,immediateChart);$('scan').click();}
+async function select(p,immediateChart=false){selected=p;window.dispatchEvent(new CustomEvent('hs-pair',{detail:{chain:p.chain,address:p.address,symbol:p.symbol,decimals:p.decimals??null,pair:p.pair,tokenWide:Boolean(p.tokenWide)}}));const id=++detailId;render();syncFavorite();$('token-links').replaceChildren();for(const [key,label] of [['website',t('Сайт','Website')],['twitter','X'],['telegram','Telegram']]){try{const u=new URL(p.links?.[key]);if(u.protocol!=='https:'||u.username||u.password)continue;const a=el('a',label+' ↗');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';$('token-links').append(a)}catch{}}$('token-audit').replaceChildren();for(const [field,label] of [['mintAuthorityDisabled',t('Эмиссия отключена','Mint disabled')],['freezeAuthorityDisabled',t('Заморозка отключена','Freeze disabled')]]){if(typeof p[field]!=='boolean')continue;$('token-audit').append(el('span',label+': '+(p[field]?t('Да','Yes'):t('Нет','No')),p[field]?'':'down'))}$('detail-icon').replaceWith(Object.assign(logo(p,true),{id:'detail-icon'}));$('mcap').textContent=money(p.marketCap);$('detail-age').textContent=age(p.created);$('holders').textContent=p.holders??'—';$('periods').replaceChildren();for(const [key,label] of [['m5','5m'],['h1','1h'],['h6','6h'],['h24','24h']]){const v=p.changes?.[key],block=el('div','');block.append(el('small',label),el('b',pct(v),v>0?'up':v<0?'down':''));$('periods').append(block)}$('fast-buy').disabled=false;$('fast-sell').disabled=false;$('token-name').textContent=(p.symbol||'?')+' / '+(p.quote||'?');$('token-meta').textContent=p.name+' · '+p.chain+' · '+p.dex+(p.tokenWide?t(' · показатели токена, не отдельного пула',' · token-wide metrics, not individual pool'):'');$('token-price').textContent=price(p.price);$('token-change').textContent=pct(p.change);$('token-change').className=p.change>0?'up':p.change<0?'down':'';$('detail-liq').textContent=money(p.liquidity);$('detail-vol').textContent=money(p.volume);$('fdv').textContent=money(p.fdv);$('trades').textContent=(p.buys??'—')+' / '+(p.sells??'—');$('address').textContent=p.address;$('address').title=p.address;$('copy').disabled=false;$('scan').disabled=false;$('riskfields').replaceChildren();$('riskstatus').textContent=t('Проверка не выполнена','Not scanned');queueChart(p,immediateChart);void hydrateLogos([p]);$('scan').click();}
 
 function riskBadge(label,level){
  const badge=$('token-risk-badge');

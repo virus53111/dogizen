@@ -1,5 +1,5 @@
 import {cachedChart} from './chart-cache.mjs';
-import {marketUrl,poolUrl,chartUrl,tradeUrl,validInterval,pairs as geckoPairs,resolvePool,candles,tradeCandles} from '../public/gecko-data.mjs';
+import {marketUrl,poolUrl,poolDetailsUrl,tokenImagesUrl,tokenImages,chartUrl,tradeUrl,validInterval,pairs as geckoPairs,resolvePool,candles,tradeCandles} from '../public/gecko-data.mjs';
 import {resolveBackupPool,backupCandles,searchBackupPools} from './chart-fallback.mjs';
 export const access='public';
 export const methods=['GET'];
@@ -18,7 +18,7 @@ async function request(url,ttl=60000,timeout=4200){
 const num=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
 const addr=(chain,a)=>chain==='solana'?/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a):/^0x[a-fA-F0-9]{40}$/.test(a);
 const str=v=>typeof v==='string'?v.slice(0,200):'';
-const image=v=>{try{const u=new URL(v);return u.protocol==='https:'&&['static.datapi.jup.ag','coin-images.coingecko.com','assets.coingecko.com','www.geckoterminal.com'].includes(u.hostname)?u.href.slice(0,1200):null}catch{return null}};
+const image=v=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!/missing|placeholder/i.test(u.pathname)&&['static.datapi.jup.ag','coin-images.coingecko.com','assets.coingecko.com','www.geckoterminal.com','assets.geckoterminal.com'].includes(u.hostname)?u.href.slice(0,1200):null}catch{return null}};
 const link=v=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href.slice(0,1000):null}catch{return null}};
 const iconCache=new Map();
 const keyOf=(chain,address)=>chain+':'+(chain==='solana'?address:address.toLowerCase());
@@ -27,7 +27,18 @@ async function enrichIcons(pairs){
  for(const p of pairs){if(p.icon)rememberIcon(p.chain,p.address,p.icon);else{const hit=iconCache.get(keyOf(p.chain,p.address));if(hit&&Date.now()-hit.at<86400000)p.icon=hit.url}}
  const missing=pairs.filter(p=>!p.icon),sol=[...new Set(missing.filter(p=>p.chain==='solana').map(p=>p.address))].slice(0,60);
  const tasks=[];
- for(let i=0;i<sol.length;i+=20){const chunk=sol.slice(i,i+20);tasks.push((async()=>{const rows=await request('https://api.jup.ag/tokens/v2/search?query='+encodeURIComponent(chunk.join(',')),300000);for(const v of Array.isArray(rows)?rows:[])if(chunk.includes(v.id))rememberIcon('solana',v.id,v.icon)})())}
+ for(let i=0;i<sol.length;i+=20){const chunk=sol.slice(i,i+20);tasks.push((async()=>{const rows=await request('https://api.jup.ag/tokens/v2/search?query='+encodeURIComponent(chunk.join(',')),300000,2400);for(const v of Array.isArray(rows)?rows:[])if(chunk.includes(v.id))rememberIcon('solana',v.id,v.icon)})())}
+ const groups=new Map();
+ for(const p of missing){
+  if(!groups.has(p.chain))groups.set(p.chain,new Set());
+  groups.get(p.chain).add(p.address);
+ }
+ for(const [chain,group] of groups){
+  const addresses=[...group].slice(0,20);
+  tasks.push(request(tokenImagesUrl(chain,addresses),300000,2400).then(data=>{
+   for(const v of tokenImages(data,chain,addresses))rememberIcon(chain,v.address,v.icon);
+  }));
+ }
  await Promise.allSettled(tasks);
  for(const p of pairs){if(!p.icon){const hit=iconCache.get(keyOf(p.chain,p.address));if(hit&&Date.now()-hit.at<86400000)p.icon=hit.url}}
  return pairs;
@@ -67,10 +78,16 @@ async function fetchChart(chain,token,q,tf,wide){
  let pair=q;
  const backupPool=wide?resolveBackupPool(request,chain,token).catch(()=>null):null;
  if(wide){
-   pair=await Promise.any([
+   const candidates=[
      request(poolUrl(chain,token),60000,2500).then(d=>resolvePool(d,chain,token)||Promise.reject(Error('Pool missing'))),
      backupPool.then(p=>p||Promise.reject(Error('Pool missing')))
-   ]).catch(()=>null);
+   ];
+   if(keyOf(chain,q)!==keyOf(chain,token))candidates.push(request(poolDetailsUrl(chain,q),180000,2200)
+     .then(d=>{
+       const verified=resolvePool(d,chain,token);
+       return verified&&keyOf(chain,verified)===keyOf(chain,q)?verified:Promise.reject(Error('Pool does not match token'));
+     }));
+   pair=await Promise.any(candidates).catch(()=>null);
  }
  if(!pair)return {candles:[],pair:null,reason:'pool_not_found'};
  const effective=['1m','5m','15m'].includes(tf)?'1h':tf;
@@ -101,7 +118,9 @@ export default async function handler(req,res){
  if(mode==='icons'){
  const ids=q.split(',').filter(Boolean);if(chain==='all'||!ids.length||ids.length>20||ids.some(a=>!addr(chain,a)))return res.status(400).json({error:'Invalid icon request'});
  const pairs=await enrichIcons(ids.map(address=>({chain,address,icon:null})));
- res.set('Cache-Control','public,max-age=120');return res.json({icons:pairs.filter(p=>p.icon).map(p=>({address:p.address,icon:p.icon}))});
+ const icons=pairs.filter(p=>p.icon).map(p=>({address:p.address,icon:p.icon}));
+ if(icons.length)res.set('Cache-Control','public,max-age=120');
+ return res.json({icons});
  }
  if(mode==='metadata'){
  if(chain!=='solana'||!addr(chain,q))return res.status(400).json({error:'Unsupported token metadata request'});

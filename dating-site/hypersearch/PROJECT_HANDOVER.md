@@ -108,3 +108,7 @@ The chart supports mouse wheel zoom, pointer dragging, two-finger pinch and butt
 ## Stable chart snapshots — v21
 
 The chart API stores successful real candle responses in bounded memory and in the dedicated PostgreSQL chart cache. Valid prior data can be returned with its observation timestamp during upstream failure, while one refresh per key runs in the background. Results are merged only for the same pool and actual interval. The browser also saves a bounded set of recent charts, labels old snapshots, refreshes the visible chart periodically, and preserves zoom on same-series updates. Automatic market refresh no longer switches the selected pair.
+
+## Pool coverage and token images — v23
+
+The market accepts the GeckoTerminal asset CDN. Missing images are filled in the background by exact token address using GeckoTerminal batch metadata and Jupiter for Solana. An unverified or absent image has a clearly marked initials avatar. For token-level data, the chart now also tests the supplied pool identifier against pool metadata before using it. When a chart has no verified history the user can search for and open another pool of the same token.

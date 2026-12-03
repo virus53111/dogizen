@@ -11,6 +11,15 @@ export function marketUrl(mode,chain,query=''){
   return root+'/networks'+net+'/'+(mode==='new'?'new_pools':'trending_pools')+'?'+include;
 }
 export const poolUrl=(chain,token)=>root+'/networks/'+networks[chain]+'/tokens/'+encodeURIComponent(token)+'/pools?'+include;
+export const poolDetailsUrl=(chain,pool)=>root+'/networks/'+networks[chain]+'/pools/'+encodeURIComponent(pool)+'?'+include;
+export const tokenImagesUrl=(chain,tokens)=>root+'/networks/'+networks[chain]+'/tokens/multi/'+tokens.map(encodeURIComponent).join(',');
+export function tokenImages(data,chain,tokens){
+  const expected=new Set(tokens.map(token=>key(chain,token)));
+  return (Array.isArray(data.data)?data.data:[]).flatMap(({attributes:a={}})=>{
+    if(!address(chain,a.address)||!expected.has(key(chain,a.address))||typeof a.image_url!=='string')return [];
+    return [{address:a.address,icon:a.image_url}];
+  });
+}
 export const tradeUrl=(chain,pair)=>root+'/networks/'+networks[chain]+'/pools/'+encodeURIComponent(pair)+'/trades';
 export function chartUrl(chain,pair,token,tf){
   const [unit,aggregate]=intervals[tf];
@@ -20,7 +29,7 @@ export const validInterval=tf=>Object.hasOwn(intervals,tf);
 export function pairs(data,chain='all'){
   const included=new Map((data.included||[]).map(item=>[item.id,item.attributes||{}]));
   const rows=[];
-  for(const p of data.data||[]){
+  for(const p of Array.isArray(data.data)?data.data:data.data?[data.data]:[]){
     const r=p.relationships||{},a=p.attributes||{};
     const network=r.network?.data?.id||Object.values(networks).find(id=>p.id?.startsWith(id+'_'));
     const c=Object.keys(networks).find(k=>networks[k]===network);

@@ -1,7 +1,7 @@
 // Restricted raster-image cache. No arbitrary hosts, redirects, SVG or credentials.
 export const access='public';
 export const methods=['GET'];
-const hosts=new Set(['static.datapi.jup.ag','coin-images.coingecko.com','assets.coingecko.com','www.geckoterminal.com']);
+const hosts=new Set(['static.datapi.jup.ag','coin-images.coingecko.com','assets.coingecko.com','www.geckoterminal.com','assets.geckoterminal.com']);
 const types=new Set(['image/png','image/jpeg','image/webp','image/gif','image/avif']);
 const MAX=512*1024,MAX_CACHE=12*1024*1024;
 const cache=new Map(),pending=new Map();let total=0;

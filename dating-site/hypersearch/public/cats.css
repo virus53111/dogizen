@@ -129,6 +129,11 @@ tbody tr[aria-selected=true] td { border-top-color: #a2c652; }
 #chart.chart-dragging { cursor:grabbing; }
 .token-icon { position:relative; }
 .token-icon img { position:absolute; inset:0; }
+.token-icon[data-logo-state="placeholder"] {
+  color:#f8f2ff;
+  background:linear-gradient(145deg,hsl(var(--token-hue) 65% 42%),hsl(calc(var(--token-hue) + 35) 52% 24%));
+}
+#chart-other-pool { margin:0 0 7px 5px; font-size:11px; }
 .market-guide { margin-top:14px; padding:12px 16px; }
 .market-guide p { color:var(--muted); margin:7px 0; }
 .market-guide a { color:var(--blue); }
