@@ -28,7 +28,15 @@ export default async function handler(req,res){
  try{
  if(mode==='new'||mode==='trending'){
  const base=chain==='all'?gecko+'/networks':gecko+'/networks/'+chains[chain][0];
- const data=await request(base+'/'+(mode==='new'?'new_pools':'trending_pools')+'?include=base_token,quote_token,network',60000);
+ let data;try{data=await request(base+'/'+(mode==='new'?'new_pools':'trending_pools')+'?include=base_token,quote_token,network',60000)}catch{
+ const profiles=await request(dex+(mode==='new'?'/token-profiles/latest/v1':'/token-boosts/top/v1'),90000);
+ const groups={};for(const p of (Array.isArray(profiles)?profiles:[])){if(!Object.hasOwn(chains,p.chainId)||(chain!=='all'&&p.chainId!==chain)||!addr(p.chainId,p.tokenAddress))continue;(groups[p.chainId]??=new Set()).add(p.tokenAddress)}
+ const chunks=await Promise.allSettled(Object.entries(groups).map(([c,addresses])=>request(dex+'/tokens/v1/'+c+'/'+[...addresses].slice(0,20).join(','),90000)));
+ const unique=new Map();for(const result of chunks){if(result.status!=='fulfilled'||!Array.isArray(result.value))continue;for(const p of result.value.map(market)){if(Object.hasOwn(chains,p.chain)&&addr(p.chain,p.address)&&addr(p.chain,p.pair))unique.set(p.chain+':'+p.pair,p)}}
+ const pairs=[...unique.values()].sort((a,b)=>mode==='new'?(b.created||0)-(a.created||0):(b.volume||0)-(a.volume||0)).slice(0,60);
+ if(!pairs.length)throw Error('Fallback empty');
+ return res.json({pairs,source:mode==='new'?'DEX Screener: latest profiles (not new-pool feed)':'DEX Screener: paid boosts (not trending rank)',fallback:true,asOf:new Date().toISOString()});
+ }
  const inc=new Map((data.included||[]).map(x=>[x.id,x]));
  const pairs=(data.data||[]).map(x=>pool(x,inc)).filter(x=>Object.hasOwn(chains,x.chain)&&addr(x.chain,x.address)&&addr(x.chain,x.pair));
  res.set('Cache-Control','public,max-age=20');return res.json({pairs,source:'GeckoTerminal',asOf:new Date().toISOString(),coverage:'Limited latest/trending pools, not every blockchain event'});
