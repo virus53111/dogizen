@@ -141,10 +141,10 @@ async function loadChart(p){
  canvas.hidden=true;
  message.textContent=t('Загрузка свечей…','Loading candles…');
  try{
-  let rows,partial=false,actual=tf;
+  let rows,partial=false,actual=tf,resolvedPair;
   try {
    const result=await get('chart',p.chain,p.pair,{token:p.address,wide:p.tokenWide?'1':'0',tf},controller.signal);
-   rows=result.candles;partial=Boolean(result.partial);actual=result.tf||tf;
+   rows=result.candles;partial=Boolean(result.partial);actual=result.tf||tf;resolvedPair=result.pair;
   } catch(error){if(controller.signal.aborted)throw error}
   if(!rows?.length){
    const g=await import('/gecko-data.mjs?v=17');
@@ -160,6 +160,14 @@ async function loadChart(p){
   if(chartCache.size>=24)chartCache.delete(chartCache.keys().next().value);
   chartCache.set(cacheKey,{at:Date.now(),rows,actual,partial});
   paint(rows,actual,partial);
+  if(actual!==tf&&resolvedPair){
+   import('/gecko-data.mjs?v=17').then(async g=>{
+    const exact=g.candles(await providerJson(g.chartUrl(p.chain,resolvedPair,p.address,tf),controller.signal));
+    if(id!==chartSeq||!exact.length)return;
+    chartCache.set(cacheKey,{at:Date.now(),rows:exact,actual:tf,partial:false});
+    paint(exact,tf,false);
+   }).catch(()=>{});
+  }
  }catch{if(id===chartSeq){message.textContent=t('Свечи временно недоступны.','Candles are temporarily unavailable.');retry.hidden=false}}
 }
 const chartObserver='IntersectionObserver' in window?new IntersectionObserver(entries=>{

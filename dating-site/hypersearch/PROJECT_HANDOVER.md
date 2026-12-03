@@ -98,3 +98,5 @@ Removed the third-party chart frame, external chart link and DEX Screener API de
 ## Candlestick recovery — v18
 
 The chart defaults to one hour and loads immediately on explicit token selection. The server can resolve token-level rows to pools using a second independent public provider and fetch pool candles if the primary provider fails. Sub-hour requests preserve the actual returned interval on screen if only hourly candles are available. Four-hour fallback candles aggregate observed hourly buckets. Empty results provide a retry action and never fabricate price history.
+
+v19 aggregates daily fallback from the same hourly history and tries an independently matched pool when the token-level primary pool lacks fallback history. After showing hourly fallback, the browser checks whether it can upgrade to the requested short interval using the resolved pool.

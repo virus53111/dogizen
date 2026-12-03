@@ -15,17 +15,16 @@ export async function backupCandles(request,chain,pair,token,tf){
   if(!matches(chain,detail.id,pair)||detail.chain!==chain)return [];
   const isBase=matches(chain,detail.base_token_id,token), isQuote=matches(chain,detail.quote_token_id,token);
   if(isBase===isQuote)return [];
-  const interval=tf==='1d'?'24h':'1h';
-  const data=await request(base+'/ohlcv?'+new URLSearchParams({start:'-23h',interval,limit:24,inversed:String(isQuote)}),120000,2800);
+  const data=await request(base+'/ohlcv?'+new URLSearchParams({start:'-23h',interval:'1h',limit:24,inversed:String(isQuote)}),120000,2800);
   if(!Array.isArray(data))return [];
   const rows=data.map(c=>[Date.parse(c.time_open)/1000,number(c.open),number(c.high),number(c.low),number(c.close),number(c.volume)])
     .filter(v=>v.every(Number.isFinite)&&v[0]>0&&v[1]>0&&v[2]>=Math.max(v[1],v[4])&&v[3]>0&&v[3]<=Math.min(v[1],v[4])&&v[5]>=0)
     .sort((a,b)=>a[0]-b[0]);
-  // The keyless provider serves hourly data, so build four-hour OHLCV from the hourly buckets.
-  if(tf!=='4h')return rows;
+  const spacing={'4h':14400,'1d':86400}[tf];
+  if(!spacing)return rows;
   const buckets=new Map();
   for(const [time,open,high,low,close,volume] of rows){
-    const at=Math.floor(time/14400)*14400, old=buckets.get(at);
+    const at=Math.floor(time/spacing)*spacing, old=buckets.get(at);
     if(old){old[2]=Math.max(old[2],high);old[3]=Math.min(old[3],low);old[4]=close;old[5]+=volume}
     else buckets.set(at,[at,open,high,low,close,volume]);
   }

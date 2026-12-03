@@ -89,23 +89,29 @@ export default async function handler(req,res){
  const token=String(req.query.token||''),tf=String(req.query.tf||'5m');
  if(!validInterval(tf)||!addr(chain,token))return res.status(400).json({error:'Invalid chart request'});
  let pair=q;
- if(req.query.wide==='1'){
+ const wide=req.query.wide==='1';
+ const backupPool=wide?resolveBackupPool(request,chain,token).catch(()=>null):null;
+ if(wide){
    pair=await Promise.any([
      request(poolUrl(chain,token),60000,2500).then(d=>resolvePool(d,chain,token)||Promise.reject(Error('Pool missing'))),
-     resolveBackupPool(request,chain,token).then(p=>p||Promise.reject(Error('Pool missing')))
+     backupPool.then(p=>p||Promise.reject(Error('Pool missing')))
    ]).catch(()=>null);
  }
  if(!pair)return res.json({candles:[],pair:null,reason:'pool_not_found'});
  const effective=['1m','5m','15m'].includes(tf)?'1h':tf;
  const primary=request(chartUrl(chain,pair,token,tf),60000,2400).then(candles).catch(()=>[]);
- const backup=backupCandles(request,chain,pair,token,effective).catch(()=>[]);
+ const backup=backupCandles(request,chain,pair,token,effective).catch(()=>[]).then(async rows=>{
+   if(rows.length||!wide)return {rows,pool:pair};
+   const next=await backupPool;
+   return next&&next!==pair?{rows:await backupCandles(request,chain,next,token,effective),pool:next}:{rows,pool:pair};
+ }).catch(()=>({rows:[],pool:pair}));
  const history=await primary;
  if(history.length){res.set('Cache-Control','public,max-age=30');return res.json({candles:history,pair,tf})}
  const derived=request(tradeUrl(chain,pair),30000,2000).then(d=>tradeCandles(d,chain,token,tf)).catch(()=>[]);
  const [fallback,sample]=await Promise.all([backup,derived]);
- if(sample.length||fallback.length)res.set('Cache-Control','public,max-age=30');
- if(sample.length>=3||sample.length&&!fallback.length)return res.json({candles:sample,pair,tf,partial:true});
- if(fallback.length)return res.json({candles:fallback,pair,tf:effective,partial:effective==='1d'||effective==='4h'});
+ if(sample.length||fallback.rows.length)res.set('Cache-Control','public,max-age=30');
+ if(sample.length>=3||sample.length&&!fallback.rows.length)return res.json({candles:sample,pair,tf,partial:true});
+ if(fallback.rows.length)return res.json({candles:fallback.rows,pair:fallback.pool,tf:effective,partial:effective==='1d'||effective==='4h'});
  return res.json({candles:[],pair,reason:'history_unavailable'});
  }
  return res.status(400).json({error:'Unknown mode'});
