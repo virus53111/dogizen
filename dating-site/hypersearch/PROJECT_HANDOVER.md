@@ -46,3 +46,6 @@ Live quote test returned 689556 USDC base units for 0.01 SOL, no transaction. Re
 
 ## Mobile-first redesign — 2026-12-03
 Rebuilt bilingual terminal with original compact mobile layout, bottom navigation, token images from whitelisted HTTPS provider CDNs with initial fallback, selected token metrics/price changes, quick buy/sell quote controls. On narrow screens less important table columns move to token detail. Fixed decimal display formatting. No wallet signing or real swaps; external exchange link only, no commission yet. Visual/browser testing and provider coverage still need verification.
+
+## Mobile app navigation / watchlist — 2026-12-03
+Version 4 deployment verified live, both languages and Solana API with real icons, fee status showed EVM recipient set but no API key; Solana owner set but no referral. Added separate mobile Market/Token/Swap views, local watchlist with snapshot labeling, provider-reported links and audit fields, and optional official Jupiter Plugin modal per docs. Plugin requires DEX_LIVE_SWAPS=true plus actual JUPITER_REFERRAL_ACCOUNT; neither was configured. Do not enable until legal review, provider terms, referral setup and end-to-end testing, including fee receipt. No signing or transactions tested. No paid services. Mobile visual testing still pending; container has no public internet.

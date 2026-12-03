@@ -8,6 +8,7 @@ const uint=v=>typeof v==='string'&&/^[0-9]{1,78}$/.test(v)?v:null;
 let last=0,busy=false;
 export default async function handler(req,res){
  res.set('Cache-Control','no-store');
+ if(req.query.mode==='plugin'){const referral=process.env.JUPITER_REFERRAL_ACCOUNT||'';const enabled=process.env.DEX_LIVE_SWAPS==='true'&&address('solana',referral);return res.json({enabled,referralAccount:enabled?referral:null,referralFee:50})}
  if(req.query.mode==='status')return res.json({evm:{apiKeyConfigured:Boolean(process.env.ZEROX_API_KEY),recipientConfigured:address('bsc',process.env.DEX_FEE_WALLET||'')&&!/^0x0{40}$/i.test(process.env.DEX_FEE_WALLET||''),proposedFeeBps:30},solana:{ownerWalletConfigured:address('solana',process.env.SOL_FEE_OWNER_WALLET||''),referralConfigured:address('solana',process.env.JUPITER_REFERRAL_ACCOUNT||''),proposedFeeBps:50,estimatedOwnerShareBps:40},tradingEnabled:false});
  const c=String(req.query.chain||''),sell=String(req.query.sell||''),buy=String(req.query.buy||''),amount=String(req.query.amount||'');
  if(c!=='solana'&&!Object.hasOwn(chains,c))return res.status(400).json({error:'Unsupported network'});
