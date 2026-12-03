@@ -64,3 +64,13 @@ Live all-chain GeckoTerminal feed returned 20 rows with no images, Solana Jupite
 
 ## Logo persistence — 2026-12-03
 Live v9 feed sample: all-chain 19 image URLs, Solana 28/30. v9 removed remembered URLs after any image failure; v10 retains successfully loaded addresses across refresh/reload in bounded localStorage, merges prior same-address images on feed refresh, tries same-origin raster-only proxy on direct image failure, then old URL. Proxy uses fixed HTTPS host allowlist, no redirects, validates image signature, 512 KiB response limit, 12 MiB memory cache and 10 concurrent requests. Jupiter feed now enriched for missing logos including DEX Screener exact Solana token matches. Trade logic unchanged. Verify browser image rendering and API after publication.
+
+## Production check and chart pool lookup — 2026-12-03
+
+The RU homepage and /en-index.html served v10. The Solana and all-network API samples each returned 30 rows with icon URLs. A sampled Solana chart returned pool_not_found. The chart lookup now accepts exact quote-side matches when no base-side pool is available. The DEX Screener embed remains limited to base-side matches so it displays the selected asset. A local fixture verified quote-side resolution and candle output. This change has not been published.
+
+The public swap status confirmed EVM key and recipient configuration with 30 bps proposed, Solana owner configuration without a referral account, and native trading disabled. No transaction or fee receipt was verified.
+
+## Murdilimax terminal v11 — 2026-12-03
+
+The RU and EN terminal now use the Murdilimax brand, a new market icon, and a lightweight CSS radar illustration. GeckoTerminal attempts a second page and deduplicates pools. When the all-networks feed falls back to DEX Screener, it also attempts to include Jupiter Solana tokens and labels the sources. Jupiter trading remains available without a Murdilimax fee while referral configuration is absent. Native 0x execution and on-chain fee receipt still require verification.

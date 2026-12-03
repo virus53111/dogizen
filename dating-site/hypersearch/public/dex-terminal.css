@@ -6,3 +6,46 @@
 #preflight-go{width:100%;margin:7px 0;border-color:#536747;color:var(--accent)}#preflight-go[hidden]{display:none}#preflight-result:empty{display:none}
 
 .chart-toolbar{display:flex;gap:6px;margin:12px 0}.chart-toolbar button{flex:1;font-size:12px;padding:7px}.chart-toolbar button.selected{color:var(--accent);border-color:#536747;background:#26361c}#chart[hidden],#chart-frame[hidden]{display:none}#chart-frame{width:100%;height:380px;border:1px solid var(--line);border-radius:8px;display:block;background:var(--bg)}@media(max-width:650px){#chart-frame{height:340px}}#external-swap{display:block;text-align:center;padding:11px;border:1px solid var(--line);border-radius:8px;margin-top:8px}#external-swap[hidden]{display:none}
+
+/* The radar illustration uses CSS gradients and needs no image request. */
+.market-head {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 124px;
+  padding: clamp(14px, 3vw, 34px);
+  align-items: end;
+  border: 1px solid #34432e;
+  border-radius: 16px;
+  background: linear-gradient(105deg, #121b17 8%, #101514 55%, #17271d);
+}
+.market-head::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -70% -12% -90% 30%;
+  transform: rotate(-12deg);
+  opacity: .68;
+  background:
+    linear-gradient(90deg, #101514, transparent 38%),
+    radial-gradient(circle at 68% 42%, #c1ff81 0 3px, transparent 4px),
+    radial-gradient(circle at 79% 51%, #72db9c 0 4px, transparent 5px),
+    radial-gradient(circle at 58% 58%, #b9ff5b 0 2px, transparent 3px),
+    repeating-radial-gradient(circle at 68% 50%, transparent 0 23px, #b9ff5b29 24px 25px),
+    conic-gradient(from 25deg at 68% 50%, #b9ff5b4a, transparent 74deg);
+}
+.market-head h1 {
+  font-size: clamp(27px, 4vw, 52px);
+  letter-spacing: -.055em;
+}
+.market-head .source {
+  color: #dae9d7;
+  background: #101914e8;
+  border: 1px solid #40563c;
+  border-radius: 7px;
+  padding: 5px 8px;
+}
+@media (max-width: 650px) {
+  .market-head { min-height: 96px; gap: 7px; }
+  .market-head .source { font-size: 10px; }
+}
