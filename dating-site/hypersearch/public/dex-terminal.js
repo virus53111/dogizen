@@ -11,7 +11,7 @@ function storeFavorite(){if(!selected)return;const key=favoriteKey(selected);if(
 
 const valid=p=>p&&/^(solana|bsc|ethereum|base|arbitrum|polygon)$/.test(p.chain)&&typeof p.address==='string'&&typeof p.pair==='string'&&(p.chain==='solana'?/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(p.address)&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(p.pair):/^0x[a-fA-F0-9]{40}$/.test(p.address)&&/^0x[a-fA-F0-9]{40}$/.test(p.pair));
 async function get(m,chain,q='',extra={},signal){
- const deadline=AbortSignal.timeout(m==='chart'?9500:6500);
+ const deadline=AbortSignal.timeout(m==='chart'?12000:6500);
  const r=await fetch('/api/dex-terminal?'+new URLSearchParams({mode:m,chain,q,...extra}),{signal:signal?AbortSignal.any([signal,deadline]):deadline});
  if(!r.ok)throw Error('HTTP '+r.status);
  return r.json();
@@ -67,7 +67,7 @@ function render(){
 if(!visible.length){const tr=document.createElement('tr'),td=el('td',t('Нет данных по выбранному фильтру','No data for this filter'));td.colSpan=6;tr.className='empty';tr.append(td);$('rows').append(tr)}
 $('count').textContent=visible.length;$('total-liq').textContent=money(visible.reduce((a,p)=>a+(p.liquidity||0),0));$('total-vol').textContent=money(visible.reduce((a,p)=>a+(p.volume||0),0));}
 let marketRequest;
-function applyMarket(data,chain,requestedMode,stored=false){
+function applyMarket(data,chain,requestedMode,stored=false,keepSelection=false){
  const now=Date.now();
  const prior=new Map(pairs.filter(valid).map(p=>[logoKey(p),p]));
  pairs=(data.pairs||[]).filter(valid).filter(p=>(chain==='all'||p.chain===chain)&&(requestedMode!=='new'||Number.isFinite(p.created)&&p.created>=now-86400000&&p.created<=now))
@@ -76,9 +76,9 @@ function applyMarket(data,chain,requestedMode,stored=false){
  $('updated').textContent=stored?t('Сохранённая выборка','Saved snapshot'):new Date(data.asOf).toLocaleTimeString()+' · '+data.source;
  $('feedstatus').textContent=(stored?t('Сохранено ранее: ','Saved earlier: '):t('Получено: ','Received: '))+pairs.length;
  render();
- if(!stored&&pairs.length&&(!selected||!pairs.some(p=>p.chain===selected.chain&&p.pair===selected.pair)))select(pairs[0]);
+ if(!stored&&pairs.length&&(!selected||!keepSelection&&!pairs.some(p=>p.chain===selected.chain&&p.pair===selected.pair)))select(pairs[0]);
 }
-async function load(){
+async function load(keepSelection=false){
  const id=++loadId,requestedMode=mode,chain=$('chain').value,q=$('query').value.trim();
  marketRequest?.abort();
  if(mode==='favorites'){
@@ -102,7 +102,7 @@ async function load(){
   let data;
   try {data=await get(requestedMode,chain,q,{},controller.signal)} catch (error) {if(controller.signal.aborted)throw error}
   if(!data?.pairs?.length||chain==='all'&&data.pairs.every(p=>p.chain==='solana')){
-   if(data?.pairs?.length&&id===loadId)applyMarket(data,chain,requestedMode);
+   if(data?.pairs?.length&&id===loadId)applyMarket(data,chain,requestedMode,false,keepSelection);
    try {
     const g=await import('/gecko-data.mjs?v=17');
     const direct=g.pairs(await providerJson(g.marketUrl(requestedMode,chain,q),controller.signal),chain);
@@ -114,7 +114,7 @@ async function load(){
   }
   if(id!==loadId)return;
   if(!data)throw Error('Market unavailable');
-  applyMarket(data,chain,requestedMode);
+  applyMarket(data,chain,requestedMode,false,keepSelection);
   if(cached&&pairs.length){try{sessionStorage.setItem(cacheKey,JSON.stringify({...data,pairs}))}catch{}}
  }catch{
   if(id===loadId)$('feedstatus').textContent=t('Источник недоступен. Старые данные не обновлены.','Source unavailable. Previous data not refreshed.');
@@ -136,27 +136,55 @@ async function markerTrades(p,signal){
 const terminalChart=createTerminalChart($('chart'),$('chart-controls'),markerTrades,price,t);
 let chartRequest;
 const chartCache=new Map();
-async function loadChart(p){
+const snapshotPrefix='hs-chart-v1:';
+function restoredChart(key){
+ const current=chartCache.get(key);
+ if(current&&Date.now()-current.at<604800000)return current;
+ try{
+  const saved=JSON.parse(localStorage.getItem(snapshotPrefix+key)||'null');
+  if(saved&&saved.at<=Date.now()&&Date.now()-saved.at<604800000&&Array.isArray(saved.rows)&&saved.rows.length>0&&saved.rows.length<=160&&
+     saved.rows.every(row=>Array.isArray(row)&&row.length===6&&row.every(Number.isFinite)))return saved;
+ }catch{}
+}
+function saveChart(key,entry){
+ if(chartCache.size>=24&&!chartCache.has(key))chartCache.delete(chartCache.keys().next().value);
+ chartCache.set(key,entry);
+ try{
+  const keys=(JSON.parse(localStorage.getItem(snapshotPrefix+'order')||'[]')).filter(k=>typeof k==='string'&&k!==key);
+  keys.push(key);
+  for(const previous of keys.splice(0,Math.max(0,keys.length-12)))localStorage.removeItem(snapshotPrefix+previous);
+  localStorage.setItem(snapshotPrefix+key,JSON.stringify(entry));
+  localStorage.setItem(snapshotPrefix+'order',JSON.stringify(keys));
+ }catch{}
+}
+async function loadChart(p,refreshOnly=false){
  chartObserver?.disconnect();
  chartRequest?.abort();
  const controller=chartRequest=new AbortController(),id=++chartSeq,tf=chartTf,canvas=$('chart'),message=$('chartstatus');
  const retry=$('chart-retry'),cacheKey=p.chain+':'+p.pair+':'+p.address+':'+tf;
- const saved=chartCache.get(cacheKey);
- const paint=(rows,actual,partial,pair)=>{
+ const saved=restoredChart(cacheKey);
+ const paint=(rows,actual,partial,pair,snapshot)=>{
    canvas.hidden=false;terminalChart.set(rows,actual,pair?{chain:p.chain,address:p.address,pair}:null);
    message.textContent=actual+' · '+(partial?t('Доступная часть истории','Available history only'):rows.length+' '+t('свечей','candles'))
-     +(actual!==tf?' · '+t('Резервный интервал','Fallback interval'):'');
+     +(actual!==tf?' · '+t('Резервный интервал','Fallback interval'):'')
+     +(snapshot?' · '+t('Последний сохранённый снимок: ','Last saved snapshot: ')+new Date(snapshot).toLocaleString():'');
  };
  retry.hidden=true;
  document.querySelectorAll('[data-tf]').forEach(b=>b.classList.toggle('selected',b.dataset.tf===tf));
- if(saved&&Date.now()-saved.at<45000){paint(saved.rows,saved.actual,saved.partial,saved.pair);return}
- canvas.hidden=true;terminalChart.clear();
- message.textContent=t('Загрузка свечей…','Loading candles…');
+ if(saved){
+   const recent=!refreshOnly&&Date.now()-saved.at<45000;
+   paint(saved.rows,saved.actual,saved.partial,saved.pair,recent?null:saved.at);
+   if(recent)return;
+ }else{
+   canvas.hidden=true;terminalChart.clear();
+   message.textContent=t('Загрузка свечей…','Loading candles…');
+ }
  try{
-  let rows,partial=false,actual=tf,resolvedPair;
+  let rows,partial=false,actual=tf,resolvedPair,observedAt=Date.now(),snapshot=false;
   try {
    const result=await get('chart',p.chain,p.pair,{token:p.address,wide:p.tokenWide?'1':'0',tf},controller.signal);
    rows=result.candles;partial=Boolean(result.partial);actual=result.tf||tf;resolvedPair=result.pair;
+   observedAt=result.observedAt||Date.now();snapshot=result.cache==='snapshot';
   } catch(error){if(controller.signal.aborted)throw error}
   if(!rows?.length){
    const g=await import('/gecko-data.mjs?v=17');
@@ -167,21 +195,25 @@ async function loadChart(p){
     rows=g.tradeCandles(await providerJson(g.tradeUrl(p.chain,pair),controller.signal),p.chain,p.address,tf);
     partial=true;
    }
+   observedAt=Date.now();snapshot=false;
   }
   if(id!==chartSeq)return;
-  if(!rows.length){message.textContent=t('Для этой пары пока нет свечей.','No candles available for this pair yet.');retry.hidden=false;return}
-  if(chartCache.size>=24)chartCache.delete(chartCache.keys().next().value);
-  chartCache.set(cacheKey,{at:Date.now(),rows,actual,partial,pair:resolvedPair});
-  paint(rows,actual,partial,resolvedPair);
-  if(actual!==tf&&resolvedPair){
+  if(!rows.length){if(!saved)message.textContent=t('Для этой пары пока нет свечей.','No candles available for this pair yet.');retry.hidden=false;return}
+  if(saved?.actual===tf&&actual!==tf){
+    paint(saved.rows,saved.actual,saved.partial,saved.pair,saved.at);
+  }else if(!saved||observedAt>=saved.at){
+    saveChart(cacheKey,{at:observedAt,rows,actual,partial,pair:resolvedPair});
+    paint(rows,actual,partial,resolvedPair,snapshot?observedAt:null);
+  }
+  if((actual!==tf||snapshot)&&resolvedPair){
    import('/gecko-data.mjs?v=17').then(async g=>{
     const exact=g.candles(await providerJson(g.chartUrl(p.chain,resolvedPair,p.address,tf),controller.signal));
     if(id!==chartSeq||!exact.length)return;
-    chartCache.set(cacheKey,{at:Date.now(),rows:exact,actual:tf,partial:false,pair:resolvedPair});
+    saveChart(cacheKey,{at:Date.now(),rows:exact,actual:tf,partial:false,pair:resolvedPair});
     paint(exact,tf,false,resolvedPair);
    }).catch(()=>{});
   }
- }catch{if(id===chartSeq){message.textContent=t('Свечи временно недоступны.','Candles are temporarily unavailable.');retry.hidden=false}}
+ }catch{if(id===chartSeq){if(!saved)message.textContent=t('Свечи временно недоступны.','Candles are temporarily unavailable.');retry.hidden=false}}
 }
 const chartObserver='IntersectionObserver' in window?new IntersectionObserver(entries=>{
  if(entries.some(entry=>entry.isIntersecting)&&selected){chartObserver.disconnect();loadChart(selected)}
@@ -214,4 +246,5 @@ function riskVerdict(fields={}){
 const names={is_honeypot:['Honeypot','Honeypot'],cannot_sell_all:['Ограничение продажи','Sell restriction'],is_blacklisted:['Blacklist','Blacklist'],is_mintable:['Доп. эмиссия','Mintable'],owner_change_balance:['Владелец меняет баланс','Owner changes balance'],hidden_owner:['Скрытый владелец','Hidden owner'],can_take_back_ownership:['Возврат владения','Ownership recovery'],transfer_pausable:['Остановка переводов','Pausable transfers'],slippage_modifiable:['Изменяемые налоги','Modifiable tax'],is_proxy:['Прокси-контракт','Proxy'],is_open_source:['Открытый код','Open source'],buy_tax:['Налог покупки','Buy tax'],sell_tax:['Налог продажи','Sell tax'],holder_count:['Держатели','Holders'],mintable:['Доп. эмиссия','Mintable'],freezable:['Заморозка','Freezable'],non_transferable:['Непередаваемый','Non-transferable'],balance_mutable_authority:['Изменение баланса','Mutable balance'],transfer_fee:['Комиссия перевода','Transfer fee'],transfer_hook:['Transfer hook','Transfer hook'],default_account_state:['Состояние счёта','Account state']};
 $('scan').addEventListener('click',async()=>{if(!selected)return;const id=detailId,p=selected;$('scan').disabled=true;$('riskfields').replaceChildren();$('riskstatus').textContent=t('Проверка…','Scanning…');riskBadge(t('Проверка…','Scanning…'),'unknown');try{const d=await get('risk',p.chain,p.address);if(id!==detailId)return;riskBadge(...riskVerdict(d.fields));const keys=p.chain==='solana'?['mintable','freezable','non_transferable','balance_mutable_authority','transfer_fee','transfer_hook','default_account_state','holder_count']:['is_honeypot','cannot_sell_all','is_blacklisted','is_mintable','owner_change_balance','hidden_owner','can_take_back_ownership','transfer_pausable','slippage_modifiable','is_proxy','is_open_source','buy_tax','sell_tax','holder_count'];for(const k of keys){const v=d.fields?.[k],binary=!['buy_tax','sell_tax','holder_count','transfer_fee','default_account_state'].includes(k),yes=v===1||v==='1'||v===true,no=v===0||v==='0'||v===false;let val=v==null||v===''?t('Неизвестно','Unknown'):binary&&(yes||no)?(yes?t('Да','Yes'):t('Нет','No')):String(v);if(['buy_tax','sell_tax'].includes(k)&&v!=null&&v!==''&&Number.isFinite(Number(v)))val=(Number(v)*100).toFixed(2)+'%';const row=el('div','','riskrow');row.append(el('span',names[k][en?1:0]),el('b',val,binary&&yes&&k!=='is_open_source'?'down':''));$('riskfields').append(row)}$('riskstatus').textContent=d.status==='reported'?t('Данные GoPlus. Не гарантия безопасности.','GoPlus data. Not a safety guarantee.'):t('Недостаточно данных','Insufficient data')}catch{if(id===detailId){$('riskstatus').textContent=t('Сервис недоступен. Риск неизвестен.','Service unavailable. Risk unknown.');riskBadge(t('Проверка недоступна','Risk check unavailable'),'unknown')}}finally{if(id===detailId)$('scan').disabled=false}});
 $('copy').addEventListener('click',async()=>{if(!selected)return;try{await navigator.clipboard.writeText(selected.address);$('copy').textContent=t('Скопировано','Copied');setTimeout(()=>$('copy').textContent=t('Копировать','Copy'),1500)}catch{$('copy').textContent=t('Ошибка','Failed')}});
-$('favorite').onclick=storeFavorite;$('fast-buy').onclick=()=>{$('quote-buy').click();window.dispatchEvent(new CustomEvent('hs-view',{detail:'swap'}));if(!matchMedia('(max-width:650px)').matches)$('swap-preview').scrollIntoView({behavior:'smooth'})};$('fast-sell').onclick=()=>{$('quote-sell').click();window.dispatchEvent(new CustomEvent('hs-view',{detail:'swap'}));if(!matchMedia('(max-width:650px)').matches)$('swap-preview').scrollIntoView({behavior:'smooth'})};document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{setMode(b.dataset.mode);if(mode!=='search'||$('query').value.trim().length>=2)load();else $('query').focus()}));$('searchform').addEventListener('submit',e=>{e.preventDefault();if($('query').value.trim().length<2)return;setMode('search');load()});$('chain').addEventListener('change',()=>{if(mode!=='search'||$('query').value.trim().length>=2)load()});$('minliq').addEventListener('change',render);$('refresh').addEventListener('click',()=>{if(mode!=='search'||$('query').value.trim().length>=2)load()});setInterval(()=>{if(!document.hidden&&!loading&&mode!=='search'&&mode!=='favorites')load()},60000);load();
+$('favorite').onclick=storeFavorite;$('fast-buy').onclick=()=>{$('quote-buy').click();window.dispatchEvent(new CustomEvent('hs-view',{detail:'swap'}));if(!matchMedia('(max-width:650px)').matches)$('swap-preview').scrollIntoView({behavior:'smooth'})};$('fast-sell').onclick=()=>{$('quote-sell').click();window.dispatchEvent(new CustomEvent('hs-view',{detail:'swap'}));if(!matchMedia('(max-width:650px)').matches)$('swap-preview').scrollIntoView({behavior:'smooth'})};document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{setMode(b.dataset.mode);if(mode!=='search'||$('query').value.trim().length>=2)load();else $('query').focus()}));$('searchform').addEventListener('submit',e=>{e.preventDefault();if($('query').value.trim().length<2)return;setMode('search');load()});$('chain').addEventListener('change',()=>{if(mode!=='search'||$('query').value.trim().length>=2)load()});$('minliq').addEventListener('change',render);$('refresh').addEventListener('click',()=>{if(mode!=='search'||$('query').value.trim().length>=2)load()});setInterval(()=>{if(!document.hidden&&!loading&&mode!=='search'&&mode!=='favorites')load(true)},60000);
+setInterval(()=>{if(!document.hidden&&selected&&document.getElementById('chart').getClientRects().length)loadChart(selected,true)},75000);load();

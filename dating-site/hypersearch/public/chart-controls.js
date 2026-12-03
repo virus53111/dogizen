@@ -180,7 +180,17 @@ function createTerminalChart(canvas, controls, loadTrades, formatPrice, t) {
  }
  return {
    set(next,nextFrame,nextPool){
-     rows=next;frame=nextFrame;pool=nextPool;indicators();reset();controls.hidden=false;syncMarkers();
+     const same=frame===nextFrame&&pool?.pair===nextPool?.pair&&pool?.chain===nextPool?.chain&&pool?.address===nextPool?.address;
+     const zoomed=same&&length>0&&length<rows.length, anchored=start+length===rows.length;
+     const firstVisible=zoomed?rows[start]?.[0]:null;
+     rows=next;frame=nextFrame;pool=nextPool;indicators();
+     if(zoomed){
+       length=Math.min(length,rows.length);
+       const first=times.findIndex(time=>time>=firstVisible);
+       start=anchored?rows.length-length:clip(first,0,rows.length-length);
+       draw();
+     }else reset();
+     controls.hidden=false;syncMarkers();
    },
    clear(){
      rows=[];pool=null;markers=new Map();controls.hidden=true;reset();syncMarkers();

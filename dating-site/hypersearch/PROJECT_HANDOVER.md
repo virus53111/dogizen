@@ -104,3 +104,7 @@ v19 aggregates daily fallback from the same hourly history and tries an independ
 ## Interactive native chart — v20
 
 The chart supports mouse wheel zoom, pointer dragging, two-finger pinch and buttons for zooming, panning and reset. Keyboard shortcuts work when the chart has focus. Optional overlays include SMA 20, EMA 9, volume and markers for actual recent pool buys and sells. Trade markers are fetched only when enabled and are mapped to the displayed timeframe. Desktop pointer movement shows OHLC for the candle under the cursor.
+
+## Stable chart snapshots — v21
+
+The chart API stores successful real candle responses in bounded memory and in the dedicated PostgreSQL chart cache. Valid prior data can be returned with its observation timestamp during upstream failure, while one refresh per key runs in the background. Results are merged only for the same pool and actual interval. The browser also saves a bounded set of recent charts, labels old snapshots, refreshes the visible chart periodically, and preserves zoom on same-series updates. Automatic market refresh no longer switches the selected pair.

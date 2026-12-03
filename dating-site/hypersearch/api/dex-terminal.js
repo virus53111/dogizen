@@ -1,15 +1,18 @@
+import {cachedChart} from './chart-cache.mjs';
 import {marketUrl,poolUrl,chartUrl,tradeUrl,validInterval,pairs as geckoPairs,resolvePool,candles,tradeCandles} from '../public/gecko-data.mjs';
 import {resolveBackupPool,backupCandles} from './chart-fallback.mjs';
 export const access='public';
 export const methods=['GET'];
 const go='https://api.gopluslabs.io/api/v1';
 const chains={solana:['solana',null],bsc:['bsc','56'],ethereum:['eth','1'],base:['base','8453'],arbitrum:['arbitrum','42161'],polygon:['polygon_pos','137']};
-const cache=new Map(),pending=new Map();
+const cache=new Map(),pending=new Map(),cooldown=new Map();
 async function request(url,ttl=60000,timeout=4200){
  const old=cache.get(url);if(old&&Date.now()-old.at<ttl)return old.value;
  if(pending.has(url))return pending.get(url);
+ const provider=new URL(url).hostname;
+ if((cooldown.get(provider)??0)>Date.now())throw Error('Provider cooling down');
  if(pending.size>=12)throw Error('Busy');
- const task=(async()=>{const headers={accept:'application/json'};if(url.startsWith('https://api.jup.ag/')&&process.env.JUPITER_API_KEY)headers['x-api-key']=process.env.JUPITER_API_KEY;const r=await fetch(url,{headers,signal:AbortSignal.timeout(timeout)});if(!r.ok)throw Error('Upstream '+r.status);const value=await r.json();if(cache.size>=300)cache.delete(cache.keys().next().value);cache.set(url,{at:Date.now(),value});return value;})();
+ const task=(async()=>{const headers={accept:'application/json'};if(url.startsWith('https://api.jup.ag/')&&process.env.JUPITER_API_KEY)headers['x-api-key']=process.env.JUPITER_API_KEY;const r=await fetch(url,{headers,signal:AbortSignal.timeout(timeout)});if(r.status===429){const retry=Number(r.headers?.get('retry-after'))||30;cooldown.set(provider,Date.now()+Math.min(120,Math.max(10,retry))*1000)}if(!r.ok)throw Error('Upstream '+r.status);const value=await r.json();if(cache.size>=300)cache.delete(cache.keys().next().value);cache.set(url,{at:Date.now(),value});return value;})();
  pending.set(url,task);try{return await task}finally{pending.delete(url)}
 }
 const num=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
@@ -52,6 +55,31 @@ async function marketData(mode,chain,q){
 }
 const evmFields=['is_honeypot','cannot_sell_all','is_blacklisted','is_mintable','owner_change_balance','hidden_owner','can_take_back_ownership','transfer_pausable','slippage_modifiable','is_proxy','is_open_source','buy_tax','sell_tax','holder_count'];
 const solFields=['mintable','freezable','non_transferable','balance_mutable_authority','transfer_fee','transfer_hook','default_account_state','holder_count'];
+async function fetchChart(chain,token,q,tf,wide){
+ let pair=q;
+ const backupPool=wide?resolveBackupPool(request,chain,token).catch(()=>null):null;
+ if(wide){
+   pair=await Promise.any([
+     request(poolUrl(chain,token),60000,2500).then(d=>resolvePool(d,chain,token)||Promise.reject(Error('Pool missing'))),
+     backupPool.then(p=>p||Promise.reject(Error('Pool missing')))
+   ]).catch(()=>null);
+ }
+ if(!pair)return {candles:[],pair:null,reason:'pool_not_found'};
+ const effective=['1m','5m','15m'].includes(tf)?'1h':tf;
+ const primary=request(chartUrl(chain,pair,token,tf),60000,2400).then(candles).catch(()=>[]);
+ const history=await primary;
+ if(history.length)return {candles:history,pair,tf};
+ const backup=backupCandles(request,chain,pair,token,effective).catch(()=>[]).then(async rows=>{
+   if(rows.length||!wide)return {rows,pool:pair};
+   const next=await backupPool;
+   return next&&next!==pair?{rows:await backupCandles(request,chain,next,token,effective),pool:next}:{rows,pool:pair};
+ }).catch(()=>({rows:[],pool:pair}));
+ const derived=request(tradeUrl(chain,pair),30000,2000).then(d=>tradeCandles(d,chain,token,tf)).catch(()=>[]);
+ const [fallback,sample]=await Promise.all([backup,derived]);
+ if(sample.length>=3||sample.length&&!fallback.rows.length)return {candles:sample,pair,tf,partial:true};
+ if(fallback.rows.length)return {candles:fallback.rows,pair:fallback.pool,tf:effective,partial:effective==='1d'||effective==='4h'};
+ return {candles:[],pair,reason:'history_unavailable'};
+}
 export default async function handler(req,res){
  const mode=String(req.query.mode||'new'),chain=String(req.query.chain||'all'),q=String(req.query.q||'').trim();
  if(chain!=='all'&&!Object.hasOwn(chains,chain))return res.status(400).json({error:'Unsupported network'});
@@ -88,31 +116,11 @@ export default async function handler(req,res){
  if(chain==='all'||!addr(chain,q))return res.status(400).json({error:'Invalid pair address'});
  const token=String(req.query.token||''),tf=String(req.query.tf||'5m');
  if(!validInterval(tf)||!addr(chain,token))return res.status(400).json({error:'Invalid chart request'});
- let pair=q;
- const wide=req.query.wide==='1';
- const backupPool=wide?resolveBackupPool(request,chain,token).catch(()=>null):null;
- if(wide){
-   pair=await Promise.any([
-     request(poolUrl(chain,token),60000,2500).then(d=>resolvePool(d,chain,token)||Promise.reject(Error('Pool missing'))),
-     backupPool.then(p=>p||Promise.reject(Error('Pool missing')))
-   ]).catch(()=>null);
- }
- if(!pair)return res.json({candles:[],pair:null,reason:'pool_not_found'});
- const effective=['1m','5m','15m'].includes(tf)?'1h':tf;
- const primary=request(chartUrl(chain,pair,token,tf),60000,2400).then(candles).catch(()=>[]);
- const backup=backupCandles(request,chain,pair,token,effective).catch(()=>[]).then(async rows=>{
-   if(rows.length||!wide)return {rows,pool:pair};
-   const next=await backupPool;
-   return next&&next!==pair?{rows:await backupCandles(request,chain,next,token,effective),pool:next}:{rows,pool:pair};
- }).catch(()=>({rows:[],pool:pair}));
- const history=await primary;
- if(history.length){res.set('Cache-Control','public,max-age=30');return res.json({candles:history,pair,tf})}
- const derived=request(tradeUrl(chain,pair),30000,2000).then(d=>tradeCandles(d,chain,token,tf)).catch(()=>[]);
- const [fallback,sample]=await Promise.all([backup,derived]);
- if(sample.length||fallback.rows.length)res.set('Cache-Control','public,max-age=30');
- if(sample.length>=3||sample.length&&!fallback.rows.length)return res.json({candles:sample,pair,tf,partial:true});
- if(fallback.rows.length)return res.json({candles:fallback.rows,pair:fallback.pool,tf:effective,partial:effective==='1d'||effective==='4h'});
- return res.json({candles:[],pair,reason:'history_unavailable'});
+ const wide=req.query.wide==='1',normalize=value=>chain==='solana'?value:value.toLowerCase();
+ const cacheKey=[chain,normalize(token),wide?'token':normalize(q),tf].join(':');
+ const result=await cachedChart(cacheKey,tf,()=>fetchChart(chain,token,q,tf,wide));
+ if(result.candles.length)res.set('Cache-Control',result.cache==='snapshot'?'public,max-age=5':'public,max-age=25');
+ return res.json(result);
  }
  return res.status(400).json({error:'Unknown mode'});
  }catch(e){console.warn('DEX provider failure',mode,chain,String(e.message).slice(0,120));return res.status(503).json({error:'Data provider unavailable. No fabricated data.',source:mode==='risk'?'GoPlus':'GeckoTerminal / Jupiter'})}
