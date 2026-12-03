@@ -14,6 +14,26 @@
     if(!r.ok)throw Error('Unavailable');
     return r.json();
   }
+  async function providerJson(url){
+    const r=await fetch(url,{signal:AbortSignal.timeout(6000),credentials:'omit'});
+    if(!r.ok)throw Error('Provider unavailable');
+    return r.json();
+  }
+  async function dexData(mode,p){
+    const params={chain:p.chain,token:p.address,pair:p.pair,wide:p.tokenWide?'1':'0'};
+    try {return await get(mode,params)} catch {
+      const {key,poolUrl,tradeUrl,parseSpreads,parseTrades}=await import('/radar-data.mjs?v=15');
+      const tokenAddress=key(p.chain,p.address);
+      let pair=p.pair;
+      if(mode==='spreads'||p.tokenWide){
+        const pools=parseSpreads(p.chain,tokenAddress,await providerJson(poolUrl(p.chain,tokenAddress)));
+        if(mode==='spreads')return pools;
+        pair=pools.deepest?.pair;
+      }
+      if(!pair)return {rows:[],source:'GeckoTerminal'};
+      return parseTrades(p.chain,tokenAddress,pair,await providerJson(tradeUrl(p.chain,pair)));
+    }
+  }
   function table(box,headers,rows) {
     const wrap=node('div',''), el=node('table',''), head=node('thead',''), header=node('tr',''), body=node('tbody','');
     wrap.className='radar-table';head.append(header);el.append(head,body);wrap.append(el);
@@ -68,7 +88,7 @@
     if(!p){box.replaceChildren(node('p',t('Выберите токен.','Select a token.')));return}
     box.replaceChildren(node('p',t('Загрузка…','Loading…')));
     try {
-      const d=await get('trades',{chain:p.chain,token:p.address,pair:p.pair,wide:p.tokenWide?'1':'0'});
+      const d=await dexData('trades',p);
       if(id!==tradeRequest||p!==token)return;
       box.replaceChildren();
       if(!d.rows.length){box.append(node('p',t('Для выбранного пула нет сделок в выборке.','No trades in the sample for this pool.')));return}
@@ -82,7 +102,7 @@
     const id=++generation,box=$('radar-spread'),button=$('radar-spread-go'),p=token;
     button.disabled=true;box.replaceChildren(node('p',t('Сверяем пулы…','Comparing pools…')));
     try {
-      const d=await get('spreads',{chain:p.chain,token:p.address});
+      const d=await dexData('spreads',p);
       if(id!==generation)return;
       box.replaceChildren();
       if(d.delta===null){box.append(node('p',t('Нужно хотя бы два подходящих пула.','At least two matching pools are needed.')));return}
