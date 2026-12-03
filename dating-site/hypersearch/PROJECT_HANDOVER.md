@@ -58,3 +58,6 @@ Version 6 live; read-only BSC USDT decimals endpoint returned 18; fee status con
 
 ## Chart and trade access fixes — 2026-12-03
 User mobile screenshots showed missing chart and disabled Jupiter. Added selectable 1m/5m/15m/1h candles, token-to-pool resolution, verified pool embed fallback, no fabricated candles. Official Jupiter plugin available without referral fee, with explicit disclosure; external PancakeSwap and Uniswap links prefill token direction, no HyperSearch fee on these external trades. Native 0x execution remains disabled pending security and compliance review. No wallet signatures or transactions performed. Verify live chart responses and actual plugin opening on mobile wallet browser.
+
+## Token icon recovery — 2026-12-03
+Live all-chain GeckoTerminal feed returned 20 rows with no images, Solana Jupiter had icons. Added batched exact-address Jupiter enrichment for Solana, DEX Screener enrichment for EVM, positive icon cache with 24h expiry, safe host allowlist and initials fallback. Bumped all HTML asset query versions to v9 (previous version bump failed). No trade logic modified. Validate live icon coverage after deploy; upstream may omit logos.

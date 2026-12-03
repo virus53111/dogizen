@@ -16,6 +16,20 @@ const chainOf=n=>Object.keys(chains).find(c=>chains[c][0]===n)||n;
 const str=v=>typeof v==='string'?v.slice(0,200):'';
 const image=v=>{try{const u=new URL(v);return u.protocol==='https:'&&['cdn.dexscreener.com','static.datapi.jup.ag','coin-images.coingecko.com','assets.coingecko.com','www.geckoterminal.com'].includes(u.hostname)?u.href.slice(0,1200):null}catch{return null}};
 const link=v=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href.slice(0,1000):null}catch{return null}};
+const iconCache=new Map();
+const keyOf=(chain,address)=>chain+':'+(chain==='solana'?address:address.toLowerCase());
+function rememberIcon(chain,address,url){const safe=image(url);if(!safe||!addr(chain,address))return;if(iconCache.size>=3000)iconCache.delete(iconCache.keys().next().value);iconCache.set(keyOf(chain,address),{url:safe,at:Date.now()});}
+async function enrichIcons(pairs){
+ for(const p of pairs){if(p.icon)rememberIcon(p.chain,p.address,p.icon);else{const hit=iconCache.get(keyOf(p.chain,p.address));if(hit&&Date.now()-hit.at<86400000)p.icon=hit.url}}
+ const missing=pairs.filter(p=>!p.icon),sol=[...new Set(missing.filter(p=>p.chain==='solana').map(p=>p.address))].slice(0,60);
+ const tasks=[];
+ for(let i=0;i<sol.length;i+=20){const chunk=sol.slice(i,i+20);tasks.push((async()=>{const rows=await request('https://api.jup.ag/tokens/v2/search?query='+encodeURIComponent(chunk.join(',')),300000);for(const v of Array.isArray(rows)?rows:[])if(chunk.includes(v.id))rememberIcon('solana',v.id,v.icon)})())}
+ const groups={};for(const p of missing)if(p.chain!=='solana')(groups[p.chain]??=new Set()).add(p.address.toLowerCase());
+ for(const [chain,set] of Object.entries(groups)){const addresses=[...set].slice(0,30);tasks.push((async()=>{const rows=await request(dex+'/tokens/v1/'+chain+'/'+addresses.join(','),300000);for(const v of Array.isArray(rows)?rows:[]){const a=String(v.baseToken?.address||'').toLowerCase();if(v.chainId===chain&&addresses.includes(a))rememberIcon(chain,a,v.info?.imageUrl)}})())}
+ await Promise.allSettled(tasks);
+ for(const p of pairs){if(!p.icon){const hit=iconCache.get(keyOf(p.chain,p.address));if(hit&&Date.now()-hit.at<86400000)p.icon=hit.url}}
+ return pairs;
+}
 const periods=(p)=>Object.fromEntries(['m5','h1','h6','h24'].map(k=>[k,num(p?.[k])]));
 function market(p){return {chain:str(p.chainId),dex:str(p.dexId),pair:str(p.pairAddress),address:str(p.baseToken?.address),symbol:str(p.baseToken?.symbol),name:str(p.baseToken?.name),quote:str(p.quoteToken?.symbol),icon:image(p.info?.imageUrl),links:{website:link(p.info?.websites?.[0]?.url),twitter:link(p.info?.socials?.find(s=>s.type==='twitter')?.url),telegram:link(p.info?.socials?.find(s=>s.type==='telegram')?.url)},changes:periods(p.priceChange),marketCap:num(p.marketCap),price:num(p.priceUsd),liquidity:num(p.liquidity?.usd),volume:num(p.volume?.h24),change:num(p.priceChange?.h24),buys:num(p.txns?.h24?.buys),sells:num(p.txns?.h24?.sells),created:num(p.pairCreatedAt),marketCap:num(p.marketCap),fdv:num(p.fdv)}}
 function pool(p,inc){
@@ -51,17 +65,22 @@ export default async function handler(req,res){
  const unique=new Map();for(const result of chunks){if(result.status!=='fulfilled'||!Array.isArray(result.value))continue;for(const p of result.value.map(market)){if(Object.hasOwn(chains,p.chain)&&addr(p.chain,p.address)&&addr(p.chain,p.pair))unique.set(p.chain+':'+p.pair,p)}}
  const pairs=[...unique.values()].sort((a,b)=>mode==='new'?(b.created||0)-(a.created||0):(b.volume||0)-(a.volume||0)).slice(0,60);
  if(!pairs.length){if(chain==='all')return res.json(await jupFeed(mode,q));throw Error('Fallback empty')}
- return res.json({pairs,source:mode==='new'?'DEX Screener: latest profiles (not new-pool feed)':'DEX Screener: paid boosts (not trending rank)',fallback:true,asOf:new Date().toISOString()});
+ return res.json({pairs:await enrichIcons(pairs),source:mode==='new'?'DEX Screener: latest profiles (not new-pool feed)':'DEX Screener: paid boosts (not trending rank)',fallback:true,asOf:new Date().toISOString()});
  }
  const inc=new Map((data.included||[]).map(x=>[x.id,x]));
  const pairs=(data.data||[]).map(x=>pool(x,inc)).filter(x=>Object.hasOwn(chains,x.chain)&&addr(x.chain,x.address)&&addr(x.chain,x.pair));
- res.set('Cache-Control','public,max-age=20');return res.json({pairs,source:'GeckoTerminal',asOf:new Date().toISOString(),coverage:'Limited latest/trending pools, not every blockchain event'});
+ res.set('Cache-Control','public,max-age=20');return res.json({pairs:await enrichIcons(pairs),source:'GeckoTerminal',asOf:new Date().toISOString(),coverage:'Limited latest/trending pools, not every blockchain event'});
  }
  if(mode==='search'){
  if(q.length<2||q.length>100)return res.status(400).json({error:'Invalid query'});
  let data;try{data=await request(dex+'/latest/dex/search?q='+encodeURIComponent(q),30000)}catch(e){if(chain==='solana'||chain==='all')return res.json(await jupFeed('search',q));throw e}
  const pairs=(data.pairs||[]).map(market).filter(x=>Object.hasOwn(chains,x.chain)&&(chain==='all'||chain===x.chain)&&addr(x.chain,x.address)&&addr(x.chain,x.pair));
- return res.json({pairs:pairs.slice(0,60),source:'DEX Screener',asOf:new Date().toISOString()});
+ return res.json({pairs:await enrichIcons(pairs.slice(0,60)),source:'DEX Screener',asOf:new Date().toISOString()});
+ }
+ if(mode==='icons'){
+ const ids=q.split(',').filter(Boolean);if(chain==='all'||!ids.length||ids.length>20||ids.some(a=>!addr(chain,a)))return res.status(400).json({error:'Invalid icon request'});
+ const pairs=await enrichIcons(ids.map(address=>({chain,address,icon:null})));
+ res.set('Cache-Control','public,max-age=120');return res.json({icons:pairs.filter(p=>p.icon).map(p=>({address:p.address,icon:p.icon}))});
  }
  if(mode==='metadata'){
  if(chain!=='solana'||!addr(chain,q))return res.status(400).json({error:'Unsupported token metadata request'});
