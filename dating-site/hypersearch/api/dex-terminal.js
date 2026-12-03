@@ -1,0 +1,59 @@
+export const access='public';
+export const methods=['GET'];
+const dex='https://api.dexscreener.com',gecko='https://api.geckoterminal.com/api/v2',go='https://api.gopluslabs.io/api/v1';
+const chains={solana:['solana',null],bsc:['bsc','56'],ethereum:['eth','1'],base:['base','8453'],arbitrum:['arbitrum','42161'],polygon:['polygon_pos','137']};
+const cache=new Map(),pending=new Map();
+async function request(url,ttl=60000){
+ const old=cache.get(url);if(old&&Date.now()-old.at<ttl)return old.value;
+ if(pending.has(url))return pending.get(url);
+ if(pending.size>=12)throw Error('Busy');
+ const task=(async()=>{const r=await fetch(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error('Upstream '+r.status);const value=await r.json();if(cache.size>=300)cache.delete(cache.keys().next().value);cache.set(url,{at:Date.now(),value});return value;})();
+ pending.set(url,task);try{return await task}finally{pending.delete(url)}
+}
+const num=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
+const addr=(chain,a)=>chain==='solana'?/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a):/^0x[a-fA-F0-9]{40}$/.test(a);
+const chainOf=n=>Object.keys(chains).find(c=>chains[c][0]===n)||n;
+const str=v=>typeof v==='string'?v.slice(0,200):'';
+function market(p){return {chain:str(p.chainId),dex:str(p.dexId),pair:str(p.pairAddress),address:str(p.baseToken?.address),symbol:str(p.baseToken?.symbol),name:str(p.baseToken?.name),quote:str(p.quoteToken?.symbol),price:num(p.priceUsd),liquidity:num(p.liquidity?.usd),volume:num(p.volume?.h24),change:num(p.priceChange?.h24),buys:num(p.txns?.h24?.buys),sells:num(p.txns?.h24?.sells),created:num(p.pairCreatedAt),marketCap:num(p.marketCap),fdv:num(p.fdv)}}
+function pool(p,inc){
+ const a=p.attributes||{},r=p.relationships||{},base=inc.get(r.base_token?.data?.id)?.attributes||{},quote=inc.get(r.quote_token?.data?.id)?.attributes||{};
+ const chain=chainOf(r.network?.data?.id||p.id?.split('_')[0]||'');
+ return {chain,dex:str(r.dex?.data?.id),pair:str(a.address),address:str(base.address||r.base_token?.data?.id?.split('_').slice(1).join('_')),symbol:str(base.symbol||a.name?.split(' / ')[0]),name:str(base.name||a.name),quote:str(quote.symbol||a.name?.split(' / ')[1]),price:num(a.base_token_price_usd),liquidity:num(a.reserve_in_usd),volume:num(a.volume_usd?.h24),change:num(a.price_change_percentage?.h24),buys:num(a.transactions?.h24?.buys),sells:num(a.transactions?.h24?.sells),created:num(Date.parse(a.pool_created_at)),marketCap:num(a.market_cap_usd),fdv:num(a.fdv_usd)};
+}
+const evmFields=['is_honeypot','cannot_sell_all','is_blacklisted','is_mintable','owner_change_balance','hidden_owner','can_take_back_ownership','transfer_pausable','slippage_modifiable','is_proxy','is_open_source','buy_tax','sell_tax','holder_count'];
+const solFields=['mintable','freezable','non_transferable','balance_mutable_authority','transfer_fee','transfer_hook','default_account_state','holder_count'];
+export default async function handler(req,res){
+ const mode=String(req.query.mode||'new'),chain=String(req.query.chain||'all'),q=String(req.query.q||'').trim();
+ if(chain!=='all'&&!Object.hasOwn(chains,chain))return res.status(400).json({error:'Unsupported network'});
+ try{
+ if(mode==='new'||mode==='trending'){
+ const base=chain==='all'?gecko+'/networks':gecko+'/networks/'+chains[chain][0];
+ const data=await request(base+'/'+(mode==='new'?'new_pools':'trending_pools')+'?include=base_token,quote_token,network',60000);
+ const inc=new Map((data.included||[]).map(x=>[x.id,x]));
+ const pairs=(data.data||[]).map(x=>pool(x,inc)).filter(x=>Object.hasOwn(chains,x.chain)&&addr(x.chain,x.address)&&addr(x.chain,x.pair));
+ res.set('Cache-Control','public,max-age=20');return res.json({pairs,source:'GeckoTerminal',asOf:new Date().toISOString(),coverage:'Limited latest/trending pools, not every blockchain event'});
+ }
+ if(mode==='search'){
+ if(q.length<2||q.length>100)return res.status(400).json({error:'Invalid query'});
+ const data=await request(dex+'/latest/dex/search?q='+encodeURIComponent(q),30000);
+ const pairs=(data.pairs||[]).map(market).filter(x=>Object.hasOwn(chains,x.chain)&&(chain==='all'||chain===x.chain)&&addr(x.chain,x.address)&&addr(x.chain,x.pair));
+ return res.json({pairs:pairs.slice(0,60),source:'DEX Screener',asOf:new Date().toISOString()});
+ }
+ if(mode==='risk'){
+ if(chain==='all'||!addr(chain,q))return res.status(400).json({error:'Invalid token address'});
+ const token=chain==='solana'?q:q.toLowerCase(),path=chain==='solana'?'/solana/token_security':'/token_security/'+chains[chain][1];
+ const data=await request(go+path+'?contract_addresses='+encodeURIComponent(token),300000);
+ const result=data.result?.[token];
+ if(!result||typeof result!=='object'||!Object.keys(result).length)return res.json({status:'unknown',source:'GoPlus',fields:{}});
+ const keys=chain==='solana'?solFields:evmFields,fields={};
+ for(const k of keys){const v=result[k];if(typeof v==='string'||typeof v==='number'||typeof v==='boolean')fields[k]=v;else if(v&&typeof v==='object'&&Object.hasOwn(v,'status'))fields[k]=v.status;}
+ return res.json({status:Object.keys(fields).length?'reported':'unknown',source:'GoPlus',fields,asOf:new Date().toISOString()});
+ }
+ if(mode==='chart'){
+ if(chain==='all'||!addr(chain,q))return res.status(400).json({error:'Invalid pair address'});
+ const data=await request(gecko+'/networks/'+chains[chain][0]+'/pools/'+encodeURIComponent(q)+'/ohlcv/hour?aggregate=1&limit=48&currency=usd&token=base',60000);
+ const candles=(data.data?.attributes?.ohlcv_list||[]).filter(v=>Array.isArray(v)&&v.length>=6&&v.slice(0,6).every(Number.isFinite)).sort((a,b)=>a[0]-b[0]);return res.json({candles,source:'GeckoTerminal'});
+ }
+ return res.status(400).json({error:'Unknown mode'});
+ }catch(e){return res.status(503).json({error:'Data provider unavailable. No fabricated data.',source:mode==='risk'?'GoPlus':mode==='search'?'DEX Screener':'GeckoTerminal'})}
+}

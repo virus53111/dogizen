@@ -34,3 +34,6 @@ Owner explicitly deferred manual scheduler setup. Work should configure the exis
 
 ## Owner-directed pivot — 2026-12-02
 Public homepage pivot to HyperSearch Pool (CPAY), RU/EN; preserve existing portal code and data for rollback. Planned operator fee 2%, not active. See pool-deployment/README.md. External browser mining uses user consent and earns no HyperSearch commission. No pool host, configured fee wallet, or verified payouts yet. No paid services authorized.
+
+## Onchain terminal — 2026-12-03
+Home now uses GeckoTerminal new/trending pools and hourly OHLCV, DEX Screener search, GoPlus risk lookup, six chains. Market feed limited to provider sample; no guarantee of scam detection. API caches and bounds upstream requests. External swap links only; internal Buy/Sell disabled, proposed fee 0.3% not collected. No new credentials, no funds, no paid services. Before live trades, verify integration terms, legal requirements and fee recipient; test quotes, approvals, transaction simulation and fee receipt on appropriate test environment. Preserve existing mining portal via pool.html and prior code. Deployment and upstream behavior require verification.
