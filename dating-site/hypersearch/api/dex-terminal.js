@@ -18,14 +18,14 @@ const image=v=>{try{const u=new URL(v);return u.protocol==='https:'&&['cdn.dexsc
 const link=v=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href.slice(0,1000):null}catch{return null}};
 const iconCache=new Map();
 const keyOf=(chain,address)=>chain+':'+(chain==='solana'?address:address.toLowerCase());
-function rememberIcon(chain,address,url){const safe=image(url);if(!safe||!addr(chain,address))return;if(iconCache.size>=3000)iconCache.delete(iconCache.keys().next().value);iconCache.set(keyOf(chain,address),{url:safe,at:Date.now()});}
+function rememberIcon(chain,address,url){const safe=image(url);if(!safe||!addr(chain,address))return;const key=keyOf(chain,address);iconCache.delete(key);if(iconCache.size>=3000)iconCache.delete(iconCache.keys().next().value);iconCache.set(key,{url:safe,at:Date.now()});}
 async function enrichIcons(pairs){
  for(const p of pairs){if(p.icon)rememberIcon(p.chain,p.address,p.icon);else{const hit=iconCache.get(keyOf(p.chain,p.address));if(hit&&Date.now()-hit.at<86400000)p.icon=hit.url}}
  const missing=pairs.filter(p=>!p.icon),sol=[...new Set(missing.filter(p=>p.chain==='solana').map(p=>p.address))].slice(0,60);
  const tasks=[];
  for(let i=0;i<sol.length;i+=20){const chunk=sol.slice(i,i+20);tasks.push((async()=>{const rows=await request('https://api.jup.ag/tokens/v2/search?query='+encodeURIComponent(chunk.join(',')),300000);for(const v of Array.isArray(rows)?rows:[])if(chunk.includes(v.id))rememberIcon('solana',v.id,v.icon)})())}
- const groups={};for(const p of missing)if(p.chain!=='solana')(groups[p.chain]??=new Set()).add(p.address.toLowerCase());
- for(const [chain,set] of Object.entries(groups)){const addresses=[...set].slice(0,30);tasks.push((async()=>{const rows=await request(dex+'/tokens/v1/'+chain+'/'+addresses.join(','),300000);for(const v of Array.isArray(rows)?rows:[]){const a=String(v.baseToken?.address||'').toLowerCase();if(v.chainId===chain&&addresses.includes(a))rememberIcon(chain,a,v.info?.imageUrl)}})())}
+ const groups={};for(const p of missing)(groups[p.chain]??=new Set()).add(p.chain==='solana'?p.address:p.address.toLowerCase());
+ for(const [chain,set] of Object.entries(groups)){const addresses=[...set].slice(0,30);tasks.push((async()=>{const rows=await request(dex+'/tokens/v1/'+chain+'/'+addresses.join(','),300000);for(const v of Array.isArray(rows)?rows:[]){const raw=String(v.baseToken?.address||''),a=chain==='solana'?raw:raw.toLowerCase();if(v.chainId===chain&&addresses.includes(a))rememberIcon(chain,a,v.info?.imageUrl)}})())}
  await Promise.allSettled(tasks);
  for(const p of pairs){if(!p.icon){const hit=iconCache.get(keyOf(p.chain,p.address));if(hit&&Date.now()-hit.at<86400000)p.icon=hit.url}}
  return pairs;
@@ -45,7 +45,7 @@ async function jupFeed(mode,q){
  const path=mode==='search'?'search?query='+encodeURIComponent(q):mode==='trending'?'toptrending/24h':'recent';
  const rows=await request('https://api.jup.ag/tokens/v2/'+path,mode==='search'?45000:90000);
  if(!Array.isArray(rows))throw Error('Invalid Jupiter response');
- return {pairs:rows.map(jupToken).filter(x=>addr('solana',x.address)&&addr('solana',x.pair)).slice(0,60),source:'Jupiter (Solana token-level data)',fallback:true,asOf:new Date().toISOString()};
+ return {pairs:await enrichIcons(rows.map(jupToken).filter(x=>addr('solana',x.address)&&addr('solana',x.pair)).slice(0,60)),source:'Jupiter (Solana token-level data)',fallback:true,asOf:new Date().toISOString()};
 }
 const evmFields=['is_honeypot','cannot_sell_all','is_blacklisted','is_mintable','owner_change_balance','hidden_owner','can_take_back_ownership','transfer_pausable','slippage_modifiable','is_proxy','is_open_source','buy_tax','sell_tax','holder_count'];
 const solFields=['mintable','freezable','non_transferable','balance_mutable_authority','transfer_fee','transfer_hook','default_account_state','holder_count'];

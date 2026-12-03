@@ -61,3 +61,6 @@ User mobile screenshots showed missing chart and disabled Jupiter. Added selecta
 
 ## Token icon recovery — 2026-12-03
 Live all-chain GeckoTerminal feed returned 20 rows with no images, Solana Jupiter had icons. Added batched exact-address Jupiter enrichment for Solana, DEX Screener enrichment for EVM, positive icon cache with 24h expiry, safe host allowlist and initials fallback. Bumped all HTML asset query versions to v9 (previous version bump failed). No trade logic modified. Validate live icon coverage after deploy; upstream may omit logos.
+
+## Logo persistence — 2026-12-03
+Live v9 feed sample: all-chain 19 image URLs, Solana 28/30. v9 removed remembered URLs after any image failure; v10 retains successfully loaded addresses across refresh/reload in bounded localStorage, merges prior same-address images on feed refresh, tries same-origin raster-only proxy on direct image failure, then old URL. Proxy uses fixed HTTPS host allowlist, no redirects, validates image signature, 512 KiB response limit, 12 MiB memory cache and 10 concurrent requests. Jupiter feed now enriched for missing logos including DEX Screener exact Solana token matches. Trade logic unchanged. Verify browser image rendering and API after publication.

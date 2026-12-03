@@ -1,0 +1,17 @@
+// Restricted raster-image cache. No arbitrary hosts, redirects, SVG or credentials.
+export const access='public';
+export const methods=['GET'];
+const hosts=new Set(['cdn.dexscreener.com','static.datapi.jup.ag','coin-images.coingecko.com','assets.coingecko.com','www.geckoterminal.com']);
+const types=new Set(['image/png','image/jpeg','image/webp','image/gif','image/avif']);
+const MAX=512*1024,MAX_CACHE=12*1024*1024;
+const cache=new Map(),pending=new Map();let total=0;
+function normalize(raw){try{if(typeof raw!=='string'||raw.length>1200)return null;const u=new URL(raw);if(u.protocol!=='https:'||!hosts.has(u.hostname)||u.username||u.password||u.port)return null;u.hash='';
+ if(u.hostname==='cdn.dexscreener.com'){if(!/^\/(?:cms\/images|token-images)\//.test(u.pathname))return null;u.search='';u.searchParams.set('width','96');u.searchParams.set('height','96');u.searchParams.set('quality','80');u.searchParams.set('format','auto')}
+ else if(u.hostname==='static.datapi.jup.ag'&&!u.pathname.startsWith('/token-icons/'))return null;
+ else if(u.hostname==='www.geckoterminal.com'&&!u.pathname.startsWith('/'))return null;
+ return u.href}catch{return null}}
+function validBytes(b,type){if(type==='image/png')return b.length>8&&b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));if(type==='image/jpeg')return b[0]===255&&b[1]===216&&b[2]===255;if(type==='image/webp')return b.toString('ascii',0,4)==='RIFF'&&b.toString('ascii',8,12)==='WEBP';if(type==='image/gif')return ['GIF87a','GIF89a'].includes(b.toString('ascii',0,6));if(type==='image/avif')return b.toString('ascii',4,8)==='ftyp'&&/avif|avis/.test(b.toString('ascii',8,32));return false}
+async function download(url){const r=await fetch(url,{headers:{accept:'image/webp,image/png,image/jpeg,image/gif,image/avif'},redirect:'error',signal:AbortSignal.timeout(6000)});const type=(r.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();if(!r.ok||!types.has(type)||Number(r.headers.get('content-length'))>MAX||!r.body)throw Error('image unavailable');const reader=r.body.getReader(),chunks=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>MAX)throw Error('image too large');chunks.push(Buffer.from(value))}}finally{await reader.cancel().catch(()=>{})}const data=Buffer.concat(chunks,size);if(!validBytes(data,type))throw Error('invalid image');return {data,type,at:Date.now()}}
+function save(key,v){const old=cache.get(key);if(old){total-=old.data.length;cache.delete(key)}while(cache.size&&(total+v.data.length>MAX_CACHE||cache.size>=400)){const k=cache.keys().next().value;total-=cache.get(k).data.length;cache.delete(k)}cache.set(key,v);total+=v.data.length}
+function send(res,v){res.set({'Content-Type':v.type,'Cache-Control':'public,max-age=86400,stale-if-error=604800','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'});return res.send(v.data)}
+export default async function handler(req,res){const url=normalize(req.query.url);if(!url)return res.status(400).json({error:'Invalid image URL'});const old=cache.get(url);if(old&&Date.now()-old.at<86400000){cache.delete(url);cache.set(url,old);return send(res,old)}if(!pending.has(url)){if(pending.size>=10){if(old)return send(res,old);return res.status(429).json({error:'Busy'})}pending.set(url,download(url))}try{const v=await pending.get(url);save(url,v);return send(res,v)}catch{if(old)return send(res,old);res.set('Cache-Control','no-store');return res.status(503).json({error:'Image unavailable'})}finally{pending.delete(url)}}
