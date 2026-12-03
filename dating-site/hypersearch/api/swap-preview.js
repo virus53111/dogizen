@@ -8,6 +8,7 @@ const uint=v=>typeof v==='string'&&/^[0-9]{1,78}$/.test(v)?v:null;
 let last=0,busy=false;
 export default async function handler(req,res){
  res.set('Cache-Control','no-store');
+ if(req.query.mode==='status')return res.json({evm:{apiKeyConfigured:Boolean(process.env.ZEROX_API_KEY),recipientConfigured:address('bsc',process.env.DEX_FEE_WALLET||'')&&!/^0x0{40}$/i.test(process.env.DEX_FEE_WALLET||''),proposedFeeBps:30},solana:{ownerWalletConfigured:address('solana',process.env.SOL_FEE_OWNER_WALLET||''),referralConfigured:address('solana',process.env.JUPITER_REFERRAL_ACCOUNT||''),proposedFeeBps:50,estimatedOwnerShareBps:40},tradingEnabled:false});
  const c=String(req.query.chain||''),sell=String(req.query.sell||''),buy=String(req.query.buy||''),amount=String(req.query.amount||'');
  if(c!=='solana'&&!Object.hasOwn(chains,c))return res.status(400).json({error:'Unsupported network'});
  if(!address(c,sell)||!address(c,buy)||(c==='solana'?sell===buy:sell.toLowerCase()===buy.toLowerCase())||!amt(amount))return res.status(400).json({error:'Invalid token or amount'});
@@ -20,7 +21,7 @@ export default async function handler(req,res){
  if(c==='solana'){
  const p=new URLSearchParams({inputMint:sell,outputMint:buy,amount});
  const ref=process.env.JUPITER_REFERRAL_ACCOUNT||'';
- if(address('solana',ref)){p.set('referralAccount',ref);p.set('referralFee','30');feeConfigured=true}
+ if(address('solana',ref)){p.set('referralAccount',ref);p.set('referralFee','50');feeConfigured=true}
  url='https://api.jup.ag/swap/v2/order?'+p;
  if(process.env.JUPITER_API_KEY)headers['x-api-key']=process.env.JUPITER_API_KEY;
  }else{
@@ -34,6 +35,6 @@ export default async function handler(req,res){
  if(!output||BigInt(output)===0n||d.liquidityAvailable===false||d.error)return res.status(422).json({error:'No available route'});
  // Only numerical estimates are exposed. No calldata, approvals, signatures or transaction objects.
  const fee=c==='solana'?d.platformFee:d.fees?.integratorFee;
- return res.json({provider:c==='solana'?'Jupiter':'0x',sellAmount:uint(c==='solana'?d.totalInputAmount||d.inAmount:d.sellAmount)||amount,buyAmount:output,minBuyAmount:uint(c==='solana'?d.otherAmountThreshold:d.minBuyAmount),priceImpact:c==='solana'?(typeof d.priceImpactPct==='string'?d.priceImpactPct:null):null,feeConfigured,proposedFeeBps:30,integratorFee:c==='solana'?null:uint(fee?.amount),feeToken:c==='solana'?null:(address(c,String(fee?.token||''))?fee.token:null),providerFeeBps:c==='solana'&&Number.isFinite(d.feeBps)?d.feeBps:null,preview:true,asOf:new Date().toISOString()});
+ return res.json({provider:c==='solana'?'Jupiter':'0x',sellAmount:uint(c==='solana'?d.totalInputAmount||d.inAmount:d.sellAmount)||amount,buyAmount:output,minBuyAmount:uint(c==='solana'?d.otherAmountThreshold:d.minBuyAmount),priceImpact:c==='solana'?(typeof d.priceImpactPct==='string'?d.priceImpactPct:null):null,feeConfigured,proposedFeeBps:c==='solana'?50:30,integratorFee:c==='solana'?null:uint(fee?.amount),feeToken:c==='solana'?null:(address(c,String(fee?.token||''))?fee.token:null),providerFeeBps:c==='solana'&&Number.isFinite(d.feeBps)?d.feeBps:null,preview:true,asOf:new Date().toISOString()});
  }catch{return res.status(503).json({error:'Quote provider unavailable'})}finally{busy=false}
 }

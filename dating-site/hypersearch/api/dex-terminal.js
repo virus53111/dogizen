@@ -7,7 +7,7 @@ async function request(url,ttl=60000){
  const old=cache.get(url);if(old&&Date.now()-old.at<ttl)return old.value;
  if(pending.has(url))return pending.get(url);
  if(pending.size>=12)throw Error('Busy');
- const task=(async()=>{const r=await fetch(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error('Upstream '+r.status);const value=await r.json();if(cache.size>=300)cache.delete(cache.keys().next().value);cache.set(url,{at:Date.now(),value});return value;})();
+ const task=(async()=>{const headers={accept:'application/json'};if(url.startsWith('https://api.jup.ag/')&&process.env.JUPITER_API_KEY)headers['x-api-key']=process.env.JUPITER_API_KEY;const r=await fetch(url,{headers,signal:AbortSignal.timeout(7000)});if(!r.ok)throw Error('Upstream '+r.status);const value=await r.json();if(cache.size>=300)cache.delete(cache.keys().next().value);cache.set(url,{at:Date.now(),value});return value;})();
  pending.set(url,task);try{return await task}finally{pending.delete(url)}
 }
 const num=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Number(v);
@@ -20,6 +20,16 @@ function pool(p,inc){
  const chain=chainOf(r.network?.data?.id||p.id?.split('_')[0]||'');
  return {chain,dex:str(r.dex?.data?.id),pair:str(a.address),address:str(base.address||r.base_token?.data?.id?.split('_').slice(1).join('_')),symbol:str(base.symbol||a.name?.split(' / ')[0]),name:str(base.name||a.name),quote:str(quote.symbol||a.name?.split(' / ')[1]),price:num(a.base_token_price_usd),liquidity:num(a.reserve_in_usd),volume:num(a.volume_usd?.h24),change:num(a.price_change_percentage?.h24),buys:num(a.transactions?.h24?.buys),sells:num(a.transactions?.h24?.sells),created:num(Date.parse(a.pool_created_at)),marketCap:num(a.market_cap_usd),fdv:num(a.fdv_usd)};
 }
+function jupToken(p){
+ const d=p.stats24h||{}, volume=num(d.buyVolume)!=null&&num(d.sellVolume)!=null?num(d.buyVolume)+num(d.sellVolume):null;
+ return {chain:'solana',dex:'Jupiter token data',pair:str(p.firstPool?.id),address:str(p.id),symbol:str(p.symbol),name:str(p.name),quote:'USD',price:num(p.usdPrice),liquidity:num(p.liquidity),volume,change:num(d.priceChange),buys:num(d.numBuys),sells:num(d.numSells),created:num(Date.parse(p.firstPool?.createdAt)),marketCap:num(p.mcap),fdv:num(p.fdv),decimals:Number.isInteger(p.decimals)&&p.decimals>=0&&p.decimals<=18?p.decimals:null,tokenWide:true};
+}
+async function jupFeed(mode,q){
+ const path=mode==='search'?'search?query='+encodeURIComponent(q):mode==='trending'?'toptrending/24h':'recent';
+ const rows=await request('https://api.jup.ag/tokens/v2/'+path,mode==='search'?45000:90000);
+ if(!Array.isArray(rows))throw Error('Invalid Jupiter response');
+ return {pairs:rows.map(jupToken).filter(x=>addr('solana',x.address)&&addr('solana',x.pair)).slice(0,60),source:'Jupiter (Solana token-level data)',fallback:true,asOf:new Date().toISOString()};
+}
 const evmFields=['is_honeypot','cannot_sell_all','is_blacklisted','is_mintable','owner_change_balance','hidden_owner','can_take_back_ownership','transfer_pausable','slippage_modifiable','is_proxy','is_open_source','buy_tax','sell_tax','holder_count'];
 const solFields=['mintable','freezable','non_transferable','balance_mutable_authority','transfer_fee','transfer_hook','default_account_state','holder_count'];
 export default async function handler(req,res){
@@ -27,6 +37,9 @@ export default async function handler(req,res){
  if(chain!=='all'&&!Object.hasOwn(chains,chain))return res.status(400).json({error:'Unsupported network'});
  try{
  if(mode==='new'||mode==='trending'){
+ if(chain==='solana'||chain==='all'){
+ try{const j=await jupFeed(mode,q);if(j.pairs.length){res.set('Cache-Control','public,max-age=20');return res.json(j)}}catch(e){console.warn('DEX Jupiter feed',String(e.message).slice(0,100))}
+ }
  const base=chain==='all'?gecko+'/networks':gecko+'/networks/'+chains[chain][0];
  let data;try{data=await request(base+'/'+(mode==='new'?'new_pools':'trending_pools')+'?include=base_token,quote_token,network',60000)}catch{
  const profiles=await request(dex+(mode==='new'?'/token-profiles/latest/v1':'/token-boosts/top/v1'),90000);
@@ -43,9 +56,16 @@ export default async function handler(req,res){
  }
  if(mode==='search'){
  if(q.length<2||q.length>100)return res.status(400).json({error:'Invalid query'});
- const data=await request(dex+'/latest/dex/search?q='+encodeURIComponent(q),30000);
+ let data;try{data=await request(dex+'/latest/dex/search?q='+encodeURIComponent(q),30000)}catch(e){if(chain==='solana'||chain==='all')return res.json(await jupFeed('search',q));throw e}
  const pairs=(data.pairs||[]).map(market).filter(x=>Object.hasOwn(chains,x.chain)&&(chain==='all'||chain===x.chain)&&addr(x.chain,x.address)&&addr(x.chain,x.pair));
  return res.json({pairs:pairs.slice(0,60),source:'DEX Screener',asOf:new Date().toISOString()});
+ }
+ if(mode==='metadata'){
+ if(chain!=='solana'||!addr(chain,q))return res.status(400).json({error:'Unsupported token metadata request'});
+ const list=await request('https://api.jup.ag/tokens/v2/search?query='+encodeURIComponent(q),300000);
+ const token=Array.isArray(list)?list.find(x=>x.id===q):null;
+ const decimals=token?.decimals;
+ return res.json({decimals:Number.isInteger(decimals)&&decimals>=0&&decimals<=18?decimals:null,source:'Jupiter'});
  }
  if(mode==='risk'){
  if(chain==='all'||!addr(chain,q))return res.status(400).json({error:'Invalid token address'});
@@ -63,5 +83,5 @@ export default async function handler(req,res){
  const candles=(data.data?.attributes?.ohlcv_list||[]).filter(v=>Array.isArray(v)&&v.length>=6&&v.slice(0,6).every(Number.isFinite)).sort((a,b)=>a[0]-b[0]);return res.json({candles,source:'GeckoTerminal'});
  }
  return res.status(400).json({error:'Unknown mode'});
- }catch(e){return res.status(503).json({error:'Data provider unavailable. No fabricated data.',source:mode==='risk'?'GoPlus':mode==='search'?'DEX Screener':'GeckoTerminal'})}
+ }catch(e){console.warn('DEX provider failure',mode,chain,String(e.message).slice(0,120));return res.status(503).json({error:'Data provider unavailable. No fabricated data.',source:mode==='risk'?'GoPlus':mode==='search'?'DEX Screener':'GeckoTerminal'})}
 }
