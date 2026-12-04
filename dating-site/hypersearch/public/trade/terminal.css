@@ -55,6 +55,11 @@ h1 { margin: 0; position: absolute; left: 14px; bottom: 10px; text-shadow: 0 2px
 .pnl-summary dd { margin: 4px 0 0; font-size: clamp(1rem, 3vw, 1.4rem); font-variant-numeric: tabular-nums; font-weight: 750 }
 .pnl-note { margin: 8px 12px }
 .entry-scroll { max-height: 260px }
+.chart-stack { position: relative; display: flex; flex-direction: column; min-height: 0 }
+.market:fullscreen .chart-stack, .market.expanded .chart-stack { flex: 1 }
+.chart-close { position: absolute; z-index: 2; top: 8px; left: 8px; right: 68px; display: flex; flex-wrap: wrap; gap: 5px; pointer-events: none }
+.chart-close button { pointer-events: auto; font-size: .72rem; color: #ffe1d2; background: #361f2b; border-color: #825065; padding: 6px 8px }
+.entry-close { font-size: .76rem }
 .account-top { border-bottom: 1px solid var(--line) }
 h2 { font-size: .95rem; margin: 0 }
 .scroll { overflow: auto }

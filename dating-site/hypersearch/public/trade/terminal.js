@@ -1,4 +1,4 @@
-import { STARTING_CASH, createAccount, execute, breakEven, previewClose, entriesFor, realizedProfit } from './paper.js?v=2';
+import { STARTING_CASH, createAccount, execute, breakEven, previewClose, entriesFor, realizedProfit } from './paper.js?v=3';
 
 const $ = id => document.getElementById(id);
 const copy = {
@@ -36,6 +36,8 @@ const copy = {
     'USDT · includes fees and estimated slippage on exit'],
   pnlWaiting: ['Ожидаем свежие котировки по всем открытым позициям',
     'Waiting for fresh quotes for all open positions'],
+  closeAtMarket: ['Закрыть по рынку', 'Close at market'],
+  closeEntry: ['Закрыть вход', 'Close entry'],
 };
 const accountKey = 'hypersearch-paper-v1';
 function read(key) {
@@ -81,6 +83,9 @@ let bars = [];
 let quote = null;
 let stream = null;
 let lastStream = 0;
+let lastTradeTime = 0;
+let lastCandle = 0;
+let quotePaint = 0;
 let snapshot = null;
 let generation = 0;
 let controller;
@@ -98,12 +103,12 @@ let refreshingQuotes = false;
 let positionProfitCells = [];
 let entryProfitCells = [];
 let entryLines = [];
-const signed = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero' });
+const pnlFormatters = Object.fromEntries(['ru', 'en'].map(locale => [
+  locale, new Intl.NumberFormat(locale, { minimumFractionDigits: 4, maximumFractionDigits: 6, signDisplay: 'exceptZero' }),
+]));
 function profitText(value) {
   if (!Number.isFinite(value)) return '—';
-  return lang === 'en' ? signed.format(value) : value.toLocaleString('ru', {
-    minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero',
-  });
+  return pnlFormatters[lang].format(value);
 }
 function markFor(key) {
   if (key === marketKey()) return fresh() ? quote.price : null;
@@ -249,10 +254,19 @@ function paintPositions() {
   entries.replaceChildren();
   positionProfitCells = [];
   entryProfitCells = [];
+  $('chart-close').replaceChildren();
   if (!account.positions.length) empty(body, 'emptyPositions');
-  if (!account.positions.length) empty(entries, 'emptyEntries', 6);
+  if (!account.positions.length) empty(entries, 'emptyEntries');
   for (const p of account.positions) {
     const available = p.key === marketKey() && fresh();
+    if (p.key === marketKey()) {
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.disabled = !available;
+      close.textContent = t('closeAtMarket') + ' · ' + p.side.toUpperCase();
+      close.onclick = () => trade([{ side: p.side, fraction: 1 }]);
+      $('chart-close').append(close);
+    }
     const controls = document.createDocumentFragment();
     for (const fraction of [0.25, 0.5, 1]) {
       const button = document.createElement('button');
@@ -267,7 +281,14 @@ function paintPositions() {
     positionProfitCells.push({ cell: row.cells[5], position: p });
     for (const entry of [...entriesFor(p)].reverse()) {
       const time = entry.time ? new Date(entry.time).toLocaleTimeString(lang) : t('legacyEntry');
-      const entryRow = addRow(entries, [time, p.key, p.side.toUpperCase(), number(entry.quantity, 6), number(entry.entry), '—']);
+      const close = document.createElement('button');
+      close.className = 'entry-close';
+      close.type = 'button';
+      close.textContent = t('closeAtMarket');
+      close.setAttribute('aria-label', t('closeEntry') + ' ' + number(entry.entry));
+      close.disabled = !available;
+      close.onclick = () => trade([{ side: p.side, entryId: entry.id }]);
+      const entryRow = addRow(entries, [time, p.key, p.side.toUpperCase(), number(entry.quantity, 6), number(entry.entry), '—', close]);
       entryProfitCells.push({ cell: entryRow.cells[5], position: { ...entry, key: p.key, side: p.side } });
     }
   }
@@ -276,7 +297,7 @@ function paintPositions() {
 function showProfit(node, value) {
   const label = profitText(value);
   if (node.textContent !== label) node.textContent = label;
-  node.className = Number.isFinite(value) && Math.abs(value) >= 0.005 ? value < 0 ? 'loss' : 'gain' : '';
+  node.className = Number.isFinite(value) && Math.abs(value) >= 0.0000005 ? value < 0 ? 'loss' : 'gain' : '';
 }
 function paintProfit() {
   let open = 0;
@@ -378,20 +399,35 @@ function updateBar(bar) {
     drawIndicators();
     if (bar.time !== previous.time) decorate();
   }
-  quote = { price: bar.close, updated: performance.now() };
-  lastStream = quote.updated;
-  paintQuote();
+  lastCandle = performance.now();
+  if (!lastStream || lastCandle - lastStream > 4000) {
+    quote = { price: bar.close, updated: lastCandle };
+    paintQuote();
+  }
+}
+function receiveTrade(price, time) {
+  const age = Date.now() - time;
+  if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(age) || age > 12000 || age < -5000 || time < lastTradeTime) return;
+  lastTradeTime = time;
+  lastStream = performance.now();
+  quote = { price, updated: lastStream };
+  if (!quotePaint) quotePaint = requestAnimationFrame(() => {
+    quotePaint = 0;
+    paintQuote();
+  });
 }
 function startSocket(id, exchange, symbol) {
   if (!['Binance', 'Bybit'].includes(exchange) || generation !== id || !navigator.onLine || !bars.length) return;
   const topic = 'kline.' + bybitFrames[frame] + '.' + symbol;
+  const tradeTopic = 'publicTrade.' + symbol;
+  const streamSymbol = symbol.toLowerCase();
   const socket = new WebSocket(exchange === 'Binance'
-    ? 'wss://data-stream.binance.vision/ws/' + symbol.toLowerCase() + '@kline_' + frame
+    ? 'wss://data-stream.binance.vision/stream?streams=' + streamSymbol + '@kline_' + frame + '/' + streamSymbol + '@aggTrade'
     : 'wss://stream.bybit.com/v5/public/spot');
   stream = socket;
   socket.onopen = () => {
     if (stream !== socket || exchange !== 'Bybit') return;
-    socket.send(JSON.stringify({ op: 'subscribe', args: [topic] }));
+    socket.send(JSON.stringify({ op: 'subscribe', args: [topic, tradeTopic] }));
     heartbeat = setInterval(() => {
       if (socket.readyState === WebSocket.OPEN) socket.send('{"op":"ping"}');
     }, 20000);
@@ -399,7 +435,16 @@ function startSocket(id, exchange, symbol) {
   socket.onmessage = event => {
     if (generation !== id || stream !== socket || !navigator.onLine) return;
     try {
-      const message = JSON.parse(event.data);
+      const packet = JSON.parse(event.data);
+      const message = exchange === 'Binance' ? packet.data : packet;
+      if (!message) return;
+      const trades = exchange === 'Binance'
+        ? message.e === 'aggTrade' && message
+        : message.topic === tradeTopic && message.data?.at(-1);
+      if (trades) {
+        receiveTrade(Number(trades.p), Number(trades.T));
+        return;
+      }
       const k = exchange === 'Binance' ? message.k : message.topic === topic && message.data?.[0];
       if (!k || !Number.isFinite(message.E ?? message.ts) || Date.now() - (message.E ?? message.ts) > 12000) return;
       updateBar({ time: Math.floor(Number(k.t ?? k.start) / 1000), open: Number(k.o ?? k.open),
@@ -454,6 +499,8 @@ function loadMarket() {
   void refreshOtherQuotes();
   snapshot = null;
   lastStream = 0;
+  lastTradeTime = 0;
+  lastCandle = 0;
   if (!supported(frame)) frame = '1m';
   paintFrames();
   paintPositions();
@@ -478,10 +525,12 @@ function loadMarket() {
       if (!tail || tail.time < now - frames[frame] - 15 || tail.time > now + 5 || !Number.isFinite(data.receivedAt)) throw Error();
       const first = !bars.length;
       const latest = bars.at(-1);
-      if (!lastStream || performance.now() - lastStream > 6000) {
+      if (!lastCandle || performance.now() - lastCandle > 6000) {
         if (!latest || tail.time >= latest.time) {
           installBars(next, first);
-          quote = { price: tail.close, updated: performance.now() };
+          if (!lastStream || performance.now() - lastStream > 4000) {
+            quote = { price: tail.close, updated: performance.now() };
+          }
         }
       }
       snapshot = true;
@@ -489,7 +538,7 @@ function loadMarket() {
     } catch {
       if (generation === id) {
         snapshot = false;
-        if (!lastStream || performance.now() - lastStream > 6000) quote = null;
+        if (performance.now() - Math.max(lastStream, lastCandle) > 6000) quote = null;
       }
     } finally {
       pending = false;

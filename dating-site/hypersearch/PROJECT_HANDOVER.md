@@ -126,3 +126,5 @@ Broker models reviewed: Binance Link eligibility depends on account attribution 
 Cat Trade is now served directly at / on the production domain. /trade/ remains an entry point and the previous DEX is available at /dex/ (RU) and /en-index.html (EN).
 
 Paper P&L now tracks each opening fill at its original simulated execution price. Partial closes allocate quantity and fees proportionally across entries. Positions saved before this update retain their recorded average as a historical entry. Account-wide realized profit comes from the ledger balance and holds, so truncating displayed history does not affect the total. Open and total P&L require fresh quotes for every open market.
+
+The selected market has direct market-close controls above the chart and individual market-close controls in the entry table. Binance and Bybit stream matched trades separately from candles, driving the selected market quote and net P&L. Bitget and MEXC retain REST updates. Older entries without recorded individual margin receive a proportional allocation of existing position margin when first changed.

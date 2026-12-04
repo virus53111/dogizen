@@ -81,3 +81,30 @@ test('older saved positions retain their average and are carried into later entr
   assert.equal(entriesFor(position)[0].id, 'legacy');
   near(entriesFor(position)[0].entry, average);
 });
+
+test('market close of one entry releases its own margin and preserves other entries', () => {
+  const account = createAccount();
+  execute(account, order('long', { leverage: 3 }));
+  execute(account, order('long', { id: 'later', amount: 150, mark: 110, leverage: 2 }));
+  const [first, second] = entriesFor(account.positions[0]);
+  const expected = previewClose({ ...first, side: 'long' }, 105).net;
+  execute(account, order('long', { id: 'exit', entryId: first.id, mark: 105 }));
+  assert.deepEqual(entriesFor(account.positions[0]), [second]);
+  near(account.positions[0].margin, 150);
+  near(account.positions[0].entry, second.entry);
+  near(realizedProfit(account), expected);
+  near(account.fills[0].net, expected);
+  assert.equal(account.fills[0].close, true);
+});
+
+test('older entries without per-entry margin preserve total balance when individually closed', () => {
+  const account = createAccount();
+  execute(account, order('short', { leverage: 3 }));
+  execute(account, order('short', { id: 'later', mark: 105, leverage: 4 }));
+  for (const entry of account.positions[0].entries) delete entry.margin;
+  const expected = previewClose(account.positions[0], 95).net;
+  execute(account, order('short', { id: 'exit-first', entryId: 'open', mark: 95 }));
+  execute(account, order('short', { id: 'exit-last', entryId: 'later', mark: 95 }));
+  assert.equal(account.positions.length, 0);
+  near(account.cash - 10000, expected);
+});
