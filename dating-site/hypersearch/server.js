@@ -8,9 +8,18 @@ mountAccounts(app);
 app.get('/healthz',(_req,res)=>res.send('ok'));
 const chartBundle = new URL('./lightweight-charts.standalone.production.js', import.meta.resolve('lightweight-charts'));
 app.get('/trade/chart-library.js', (_req, res) => res.sendFile(fileURLToPath(chartBundle)));
-app.use('/trade', (_req, res, next) => {
+function tradePolicy(_req, res, next) {
  res.set('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://data-stream.binance.vision wss://stream.bybit.com; frame-ancestors 'none'; base-uri 'none'");
  next();
+}
+app.use('/trade', tradePolicy);
+app.get('/', tradePolicy, (_req, res) => {
+ res.set('Cache-Control', 'no-store');
+ res.sendFile(fileURLToPath(new URL('./public/trade/index.html', import.meta.url)));
+});
+app.get('/dex', (_req, res) => {
+ res.set('Cache-Control', 'no-cache');
+ res.sendFile(fileURLToPath(new URL('./public/index.html', import.meta.url)));
 });
 const jobs=[];
 for(const file of await readdir(new URL('./api/',import.meta.url))){
