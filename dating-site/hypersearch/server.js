@@ -7,9 +7,12 @@ app.use(express.json({limit:'32kb'}));
 mountAccounts(app);
 app.get('/healthz',(_req,res)=>res.send('ok'));
 const chartBundle = new URL('./lightweight-charts.standalone.production.js', import.meta.resolve('lightweight-charts'));
-app.get('/trade/chart-library.js', (_req, res) => res.sendFile(fileURLToPath(chartBundle)));
+app.get('/trade/chart-library.js', (req, res) => {
+ const options = req.query.v === '530' ? { maxAge: '1y', immutable: true } : {};
+ res.sendFile(fileURLToPath(chartBundle), options);
+});
 function tradePolicy(_req, res, next) {
- res.set('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://data-stream.binance.vision wss://stream.bybit.com; frame-ancestors 'none'; base-uri 'none'");
+ res.set('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://data-api.binance.vision wss://data-stream.binance.vision wss://stream.bybit.com; frame-ancestors 'none'; base-uri 'none'");
  next();
 }
 app.use('/trade', tradePolicy);

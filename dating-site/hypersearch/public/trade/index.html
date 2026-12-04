@@ -8,9 +8,9 @@
   <title>HyperSearch Cat Trade</title>
   <link rel="icon" href="/market-mark.svg">
   <link rel="canonical" href="https://murdilimax.com/">
-  <link rel="stylesheet" href="/trade/terminal.css?v=3">
-  <script defer src="/trade/chart-library.js"></script>
-  <script type="module" src="/trade/terminal.js?v=3"></script>
+  <link rel="stylesheet" href="/trade/terminal.css?v=4">
+  <script defer src="/trade/chart-library.js?v=530"></script>
+  <script type="module" src="/trade/terminal.js?v=4"></script>
 </head>
 <body>
   <header class="top">
@@ -25,7 +25,7 @@
             <label><span data-copy="exchange">Биржа</span><select id="exchange"><option>Binance</option><option>Bybit</option><option>MEXC</option><option>Bitget</option></select></label>
             <label><span data-copy="pair">Пара</span><select id="pair"><option value="BTCUSDT">BTC/USDT</option><option value="ETHUSDT">ETH/USDT</option><option value="SOLUSDT">SOL/USDT</option></select></label>
           </div>
-          <div class="quote"><strong id="price">—</strong><small id="connection" role="status"></small></div>
+          <div class="quote"><strong id="price">—</strong><small id="connection" role="status"></small><button type="button" id="retry-market" data-copy="retryMarket" hidden>Повторить загрузку</button></div>
         </div>
         <div class="tools">
           <div id="frames" class="frames" aria-label="Таймфрейм"></div>

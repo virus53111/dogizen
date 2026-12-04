@@ -14,7 +14,7 @@ const copy = {
   close: ['Закрыть', 'Close'], history: ['История сделок', 'Trade history'], reset: ['Сбросить демо', 'Reset demo'],
   time: ['Время', 'Time'], action: ['Действие', 'Action'], fillPrice: ['Цена', 'Price'], fee: ['Комиссия', 'Fee'],
   amount: ['Размер ордера, USDT', 'Order size, USDT'], margin: ['Маржа, USDT', 'Margin, USDT'],
-  loading: ['Подключение…', 'Connecting…'], ws: ['WebSocket', 'WebSocket'], rest: ['REST · каждые 5 с', 'REST · every 5 s'],
+  loading: ['Подключение…', 'Connecting…'], ws: ['WebSocket', 'WebSocket'], rest: ['REST · обновление котировок', 'REST · polling'],
   stale: ['Котировки недоступны', 'Quotes unavailable'], timeframe: ['Таймфрейм', 'Time frame'],
   emptyPositions: ['Нет открытых позиций', 'No open positions'], emptyHistory: ['Сделок пока нет', 'No fills yet'],
   saved: ['Демо-сделка исполнена', 'Paper order filled'], balance: ['Недостаточно виртуальных средств', 'Insufficient virtual cash'],
@@ -38,6 +38,9 @@ const copy = {
     'Waiting for fresh quotes for all open positions'],
   closeAtMarket: ['Закрыть по рынку', 'Close at market'],
   closeEntry: ['Закрыть вход', 'Close entry'],
+  retryMarket: ['Повторить загрузку', 'Retry loading'],
+  cached: ['Сохранённый график · ждём свежие данные', 'Saved chart · waiting for live data'],
+  partial: ['Свежие свечи · догружаем историю', 'Live candles · loading history'],
 };
 const accountKey = 'hypersearch-paper-v1';
 function read(key) {
@@ -86,6 +89,9 @@ let lastStream = 0;
 let lastTradeTime = 0;
 let lastCandle = 0;
 let quotePaint = 0;
+let historyReady = false;
+let chartKey = '';
+let savedChartAt = 0;
 let snapshot = null;
 let generation = 0;
 let controller;
@@ -97,7 +103,8 @@ let lastAction = 0;
 const selected = () => ({ exchange: $('exchange').value, symbol: $('pair').value });
 const keyFor = ({ exchange, symbol }) => exchange + ' · ' + symbol.replace('USDT', '/USDT');
 const marketKey = () => keyFor(selected());
-const fresh = () => navigator.onLine && quote && performance.now() - quote.updated < 12000;
+const fresh = () => !document.hidden && navigator.onLine && quote && barIsCurrent(bars.at(-1), frame)
+  && performance.now() - quote.updated < 12000;
 const otherQuotes = new Map();
 let refreshingQuotes = false;
 let positionProfitCells = [];
@@ -116,7 +123,7 @@ function markFor(key) {
   return navigator.onLine && other && performance.now() - other.updated < 12000 ? other.price : null;
 }
 async function refreshOtherQuotes() {
-  if (refreshingQuotes || !navigator.onLine) return;
+  if (refreshingQuotes || document.hidden || !navigator.onLine) return;
   refreshingQuotes = true;
   const keys = new Set(account.positions.map(p => p.key));
   for (const key of otherQuotes.keys()) if (!keys.has(key)) otherQuotes.delete(key);
@@ -124,7 +131,7 @@ async function refreshOtherQuotes() {
     await Promise.all([...keys].filter(key => key !== marketKey()).map(async key => {
       try {
         const [exchange, pair] = key.split(' · ');
-        const params = new URLSearchParams({ exchange, symbol: pair.replace('/', ''), frame: '1m' });
+        const params = new URLSearchParams({ exchange, symbol: pair.replace('/', ''), frame: '1m', view: 'tail' });
         const response = await fetch('/api/cat-market?' + params, { signal: AbortSignal.timeout(6000) });
         if (!response.ok) throw Error();
         const tail = (await response.json()).candles?.at(-1);
@@ -297,7 +304,8 @@ function paintPositions() {
 function showProfit(node, value) {
   const label = profitText(value);
   if (node.textContent !== label) node.textContent = label;
-  node.className = Number.isFinite(value) && Math.abs(value) >= 0.0000005 ? value < 0 ? 'loss' : 'gain' : '';
+  const className = Number.isFinite(value) && Math.abs(value) >= 0.0000005 ? value < 0 ? 'loss' : 'gain' : '';
+  if (node.className !== className) node.className = className;
 }
 function paintProfit() {
   let open = 0;
@@ -323,7 +331,7 @@ function paintProfit() {
   showProfit($('realized-pnl'), realized);
   showProfit($('open-pnl'), complete ? open : null);
   showProfit($('total-pnl'), complete ? open + realized : null);
-  $('pnl-note').textContent = t(complete ? 'pnlNote' : 'pnlWaiting');
+  setText('pnl-note', t(complete ? 'pnlNote' : 'pnlWaiting'));
 }
 function paintHistory() {
   const body = $('history');
@@ -337,10 +345,19 @@ function paintHistory() {
   }
 }
 let renderedAvailability;
+function setText(id, value) {
+  const node = $(id);
+  if (node.textContent !== value) node.textContent = value;
+}
 function paintQuote() {
   const available = Boolean(fresh());
-  $('price').textContent = number(quote?.price) + (quote ? ' USDT' : '');
-  $('connection').textContent = t(available ? (performance.now() - lastStream < 6000 && lastStream ? 'ws' : 'rest') : (quote || !navigator.onLine || snapshot === false ? 'stale' : 'loading'));
+  setText('price', number(available ? quote.price : null) + (available ? ' USDT' : ''));
+  const liveSource = Math.max(lastStream, lastCandle);
+  const status = available
+    ? (!historyReady ? 'partial' : liveSource && performance.now() - liveSource < 6000 ? 'ws' : 'rest')
+    : bars.length ? 'cached' : quote || !navigator.onLine || snapshot === false ? 'stale' : 'loading';
+  setText('connection', t(status));
+  $('retry-market').hidden = !navigator.onLine || (snapshot !== false && (!bars.length || available));
   $('buy').disabled = !available;
   $('sell').disabled = !available || ($('mode').value === 'spot' && !positionAt('spot'));
   $('close-market').disabled = !available || !account.positions.some(p => p.key === marketKey());
@@ -379,6 +396,28 @@ function validBar(bar) {
     && [bar.open, bar.high, bar.low, bar.close, bar.volume].every(Number.isFinite)
     && bar.low > 0 && bar.high >= Math.max(bar.open, bar.close) && bar.low <= Math.min(bar.open, bar.close) && bar.volume >= 0;
 }
+function barIsCurrent(bar, period) {
+  const now = Math.floor(Date.now() / 1000);
+  return bar && bar.time >= now - frames[period] - 15 && bar.time <= now + 5;
+}
+const chartStorageKey = 'hypersearch-market-chart-v1';
+function chartFromStorage(key) {
+  try {
+    const saved = JSON.parse(read(chartStorageKey));
+    if (saved?.key === key && Date.now() - saved.at < 7 * 86400000 && Array.isArray(saved.bars)) {
+      return saved.bars.filter(validBar);
+    }
+  } catch {}
+  return [];
+}
+function saveChart() {
+  const now = Date.now();
+  if (bars.length < 9 || now - savedChartAt < 60000) return;
+  savedChartAt = now;
+  try {
+    localStorage.setItem(chartStorageKey, JSON.stringify({ key: chartKey, at: now, bars: bars.slice(-300) }));
+  } catch {}
+}
 function installBars(next, fit) {
   bars = next;
   candleSeries.setData(bars);
@@ -387,23 +426,33 @@ function installBars(next, fit) {
   decorate();
   if (fit) chart.timeScale().fitContent();
 }
-function updateBar(bar) {
+function updateBar(bar, fromStream = true) {
   const previous = bars.at(-1);
-  if (!validBar(bar) || !previous || bar.time < previous.time) return;
-  if (bar.time === previous.time) bars[bars.length - 1] = bar;
-  else bars.push(bar);
-  if (bars.length > 500) installBars(bars.slice(-300), false);
+  if (!validBar(bar) || (previous && bar.time < previous.time)) return;
+  if (!previous) installBars([bar], true);
   else {
-    candleSeries.update(bar);
-    volumeSeries.update(volumeBar(bar));
-    drawIndicators();
-    if (bar.time !== previous.time) decorate();
+    if (bar.time === previous.time) bars[bars.length - 1] = bar;
+    else bars.push(bar);
+    if (bars.length > 500) installBars(bars.slice(-300), false);
+    else {
+      candleSeries.update(bar);
+      volumeSeries.update(volumeBar(bar));
+      drawIndicators();
+      if (bar.time !== previous.time) decorate();
+    }
   }
+  if (!fromStream) return;
   lastCandle = performance.now();
   if (!lastStream || lastCandle - lastStream > 4000) {
     quote = { price: bar.close, updated: lastCandle };
-    paintQuote();
+    queueQuotePaint();
   }
+}
+function queueQuotePaint() {
+  if (!quotePaint) quotePaint = setTimeout(() => {
+    quotePaint = 0;
+    paintQuote();
+  }, 150);
 }
 function receiveTrade(price, time) {
   const age = Date.now() - time;
@@ -411,13 +460,10 @@ function receiveTrade(price, time) {
   lastTradeTime = time;
   lastStream = performance.now();
   quote = { price, updated: lastStream };
-  if (!quotePaint) quotePaint = requestAnimationFrame(() => {
-    quotePaint = 0;
-    paintQuote();
-  });
+  queueQuotePaint();
 }
 function startSocket(id, exchange, symbol) {
-  if (!['Binance', 'Bybit'].includes(exchange) || generation !== id || !navigator.onLine || !bars.length) return;
+  if (!['Binance', 'Bybit'].includes(exchange) || generation !== id || document.hidden || !navigator.onLine) return;
   const topic = 'kline.' + bybitFrames[frame] + '.' + symbol;
   const tradeTopic = 'publicTrade.' + symbol;
   const streamSymbol = symbol.toLowerCase();
@@ -484,69 +530,134 @@ function paintFrames() {
   }
 }
 
-function loadMarket() {
-  const id = ++generation;
+function pauseMarket() {
+  ++generation;
   controller?.abort();
-  controller = new AbortController();
-  const signal = controller.signal;
-  clearInterval(interval);
+  clearTimeout(interval);
   clearInterval(heartbeat);
   clearTimeout(retry);
   const old = stream;
   stream = null;
   old?.close();
   quote = null;
+}
+
+async function fetchMarket(exchange, symbol, period, full, signal) {
+  const params = new URLSearchParams({ exchange, symbol, frame: period });
+  if (!full) params.set('view', 'tail');
+  const request = new AbortController();
+  const deadline = AbortSignal.any([signal, request.signal, AbortSignal.timeout(7000)]);
+  async function get(url, parse, requestSignal) {
+    const response = await fetch(url, { signal: requestSignal });
+    if (!response.ok) throw Error();
+    const result = parse(await response.json()).filter(validBar);
+    if (!barIsCurrent(result.at(-1), period)) throw Error();
+    return result;
+  }
+  const local = get('/api/cat-market?' + params, data => data.candles, deadline);
+  if (exchange !== 'Binance') return local;
+  let delay;
+  try {
+    const remote = new Promise((resolve, reject) => {
+      let started = false;
+      const start = () => {
+        if (started || deadline.aborted) return;
+        started = true;
+        clearTimeout(delay);
+        const search = new URLSearchParams({ symbol, interval: period, limit: full ? '300' : '8' });
+        resolve(get('https://data-api.binance.vision/api/v3/klines?' + search, rows => rows.map(row => {
+          const [ms, open, high, low, close, volume] = row.slice(0, 6).map(Number);
+          return { time: Math.floor(ms / 1000), open, high, low, close, volume };
+        }), deadline));
+      };
+      delay = setTimeout(start, 900);
+      void local.catch(start);
+      deadline.addEventListener('abort', () => reject(deadline.reason), { once: true });
+    });
+    return await Promise.any([local, remote]);
+  } finally {
+    clearTimeout(delay);
+    request.abort();
+  }
+}
+
+function mergeBars(incoming, full) {
+  const tail = incoming.at(-1);
+  const previous = bars.at(-1);
+  if (!full && previous && tail.time === previous.time) {
+    if (tail.close !== previous.close || tail.volume !== previous.volume || tail.high !== previous.high
+      || tail.low !== previous.low || tail.open !== previous.open) updateBar(tail, false);
+    return;
+  }
+  const combined = new Map((full ? incoming : bars).map(bar => [bar.time, bar]));
+  const extra = full ? bars.filter(bar => bar.time >= tail.time) : incoming;
+  for (const bar of extra) {
+    const existing = combined.get(bar.time);
+    if (!existing || bar.volume >= existing.volume) combined.set(bar.time, bar);
+  }
+  installBars([...combined.values()].sort((a, b) => a.time - b.time).slice(-400), !bars.length || (full && !historyReady));
+}
+
+function loadMarket() {
+  pauseMarket();
+  if (document.hidden || !navigator.onLine) { paintQuote(); return; }
+  const id = generation;
+  controller = new AbortController();
+  const signal = controller.signal;
   void refreshOtherQuotes();
   snapshot = null;
   lastStream = 0;
   lastTradeTime = 0;
   lastCandle = 0;
   if (!supported(frame)) frame = '1m';
+  const { exchange, symbol } = selected();
+  const period = frame;
+  const key = [exchange, symbol, period].join(':');
+  if (key !== chartKey) {
+    chartKey = key;
+    savedChartAt = 0;
+    historyReady = false;
+    installBars(chartFromStorage(key), true);
+  }
+  const now = Math.floor(Date.now() / 1000);
+  if (!bars.length || bars.at(-1).time < now - frames[period] * 6) historyReady = false;
   paintFrames();
   paintPositions();
   paintQuote();
-  installBars([], false);
-  chart.timeScale().applyOptions({ secondsVisible: frames[frame] < 60 });
+  chart.timeScale().applyOptions({ secondsVisible: frames[period] < 60 });
   $('feedback').textContent = '';
-  const { exchange, symbol } = selected();
-  let pending = false;
+  startSocket(id, exchange, symbol);
+  let failures = 0;
   async function refresh() {
-    if (pending || !navigator.onLine) return;
-    pending = true;
+    if (signal.aborted || document.hidden || !navigator.onLine) return;
     try {
-      const params = new URLSearchParams({ exchange, symbol, frame });
-      const response = await fetch('/api/cat-market?' + params, { signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]) });
-      if (!response.ok) throw Error();
-      const data = await response.json();
-      if (generation !== id || !navigator.onLine) return;
-      const next = data.candles?.filter(validBar);
-      const tail = next?.at(-1);
-      const now = Math.floor(Date.now() / 1000);
-      if (!tail || tail.time < now - frames[frame] - 15 || tail.time > now + 5 || !Number.isFinite(data.receivedAt)) throw Error();
-      const first = !bars.length;
-      const latest = bars.at(-1);
-      if (!lastCandle || performance.now() - lastCandle > 6000) {
-        if (!latest || tail.time >= latest.time) {
-          installBars(next, first);
-          if (!lastStream || performance.now() - lastStream > 4000) {
-            quote = { price: tail.close, updated: performance.now() };
-          }
-        }
+      const full = !historyReady;
+      const next = await fetchMarket(exchange, symbol, period, full, signal);
+      if (generation !== id || signal.aborted) return;
+      if (full || !lastCandle || performance.now() - lastCandle > 5000) mergeBars(next, full);
+      historyReady = true;
+      if (performance.now() - Math.max(lastStream, lastCandle) > 4000 || (!lastStream && !lastCandle)) {
+        const tail = bars.at(-1);
+        if (barIsCurrent(tail, period)) quote = { price: tail.close, updated: performance.now() };
       }
+      failures = 0;
       snapshot = true;
-      if (first) startSocket(id, exchange, symbol);
+      saveChart();
     } catch {
-      if (generation === id) {
-        snapshot = false;
-        if (performance.now() - Math.max(lastStream, lastCandle) > 6000) quote = null;
-      }
+      if (generation !== id) return;
+      failures++;
+      snapshot = false;
+      const live = Math.max(lastStream, lastCandle);
+      if (!live || performance.now() - live > 6000) quote = null;
     } finally {
-      pending = false;
-      if (generation === id) paintQuote();
+      if (generation === id && !signal.aborted) {
+        paintQuote();
+        const live = lastCandle && performance.now() - lastCandle < 5000;
+        interval = setTimeout(refresh, failures ? Math.min(800 * 2 ** failures, 7000) : live ? 15000 : 4000);
+      }
     }
   }
-  refresh();
-  interval = setInterval(refresh, 5000);
+  void refresh();
 }
 function paintTicket() {
   const spot = $('mode').value === 'spot';
@@ -601,15 +712,21 @@ $('fullscreen').onclick = async () => {
   }
 };
 if (!$('market').requestFullscreen) $('fullscreen').onclick = () => $('market').classList.toggle('expanded');
+$('retry-market').onclick = loadMarket;
 $('exchange').onchange = $('pair').onchange = loadMarket;
 $('mode').onchange = $('amount').oninput = $('leverage').oninput = paintTicket;
 window.addEventListener('offline', () => {
-  quote = null;
+  pauseMarket();
   otherQuotes.clear();
   snapshot = false;
   paintQuote();
 });
 window.addEventListener('online', loadMarket);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseMarket();
+  else loadMarket();
+});
+window.addEventListener('pageshow', event => { if (event.persisted) loadMarket(); });
 window.addEventListener('storage', event => {
   if (event.key === accountKey) location.reload();
 });
@@ -635,7 +752,7 @@ $('language').onclick = () => {
 const paintCash = () => {
   $('cash').textContent = number(account.cash ?? STARTING_CASH) + ' USDT';
 };
-setInterval(() => { paintCash(); paintQuote(); }, 600);
+setInterval(() => { if (!document.hidden) paintQuote(); }, 700);
 setInterval(refreshOtherQuotes, 5000);
 localize();
 paintCash();

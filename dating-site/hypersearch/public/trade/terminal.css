@@ -24,6 +24,7 @@ main { max-width: 1680px; margin: auto; padding: clamp(8px, 2vw, 26px) }
 label { display: grid; gap: 5px; font-size: .82rem; color: var(--muted); min-width: 0 }
 label :is(select,input) { width: 100%; color: #f5efff }
 .quote { display: grid; gap: 4px; text-align: right }
+.quote button { justify-self: end; padding: 3px 6px; font-size: .73rem }
 .quote strong, .balance strong { font-size: 1.23rem; font-variant-numeric: tabular-nums }
 .quote small, .fine, .estimate, .balance span { color: var(--muted); font-size: .77rem }
 .tools { justify-content: flex-start; font-size: .76rem; border-top: 1px solid var(--line) }

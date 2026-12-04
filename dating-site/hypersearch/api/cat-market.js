@@ -26,10 +26,10 @@ const providers = {
 };
 const cache = new Map();
 
-async function candles(config) {
+async function candles(config, limit) {
   const [endpoint, params, getRows] = config;
   const url = new URL(endpoint);
-  url.search = new URLSearchParams({ ...params, limit: '300' });
+  url.search = new URLSearchParams({ ...params, limit: String(limit) });
   const result = await fetch(url, { signal: AbortSignal.timeout(4500), redirect: 'error' });
   if (!result.ok) throw new Error('market_unavailable');
   const rows = getRows(await result.json());
@@ -48,21 +48,23 @@ async function candles(config) {
 }
 
 export default async function market(req, res) {
-  const { exchange, symbol, frame } = req.query;
+  const { exchange, symbol, frame, view } = req.query;
   if (typeof exchange !== 'string' || typeof symbol !== 'string' || typeof frame !== 'string'
     || !Object.hasOwn(providers, exchange) || !Object.hasOwn(frames, frame)
-    || !['BTCUSDT', 'ETHUSDT', 'SOLUSDT'].includes(symbol)) {
+    || !['BTCUSDT', 'ETHUSDT', 'SOLUSDT'].includes(symbol)
+    || (view !== undefined && view !== 'tail')) {
     return res.status(400).json({ error: 'invalid_market' });
   }
   const config = providers[exchange](symbol, frame);
   if (!config) return res.status(400).json({ error: 'unsupported_interval' });
-  const key = [exchange, symbol, frame].join(':');
+  const limit = view === 'tail' ? 8 : 300;
+  const key = [exchange, symbol, frame, limit].join(':');
   let entry = cache.get(key);
   if (!entry || Date.now() >= entry.expires) {
-    entry = { expires: Infinity, request: candles(config) };
+    entry = { expires: Infinity, request: candles(config, limit) };
     cache.set(key, entry);
-    entry.request.then(() => { entry.expires = Date.now() + 3500; }, () => {
-      entry.expires = Date.now() + 5000;
+    entry.request.then(() => { entry.expires = Date.now() + (view === 'tail' ? 2400 : 8000); }, () => {
+      entry.expires = Date.now() + 1500;
     });
   }
   res.set('Cache-Control', 'no-store');
