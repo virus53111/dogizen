@@ -13,12 +13,13 @@
   },
   "dependencies": {
     "express": "^4.21.2",
+    "geoip-country": "5.0.202611210415",
+    "hatchable": "file:./render/shim",
+    "jose": "^5.10.0",
+    "lightweight-charts": "5.3.0",
     "multer": "^2.0.2",
     "pg": "^8.16.3",
-    "jose": "^5.10.0",
-    "hatchable": "file:./render/shim",
     "sharp": "0.35.5",
-    "web-push": "3.6.7",
-    "geoip-country": "5.0.202611210415"
+    "web-push": "3.6.7"
   }
 }

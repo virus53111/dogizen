@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="HyperSearch Cat Trade — симулятор ручной торговли на рыночных котировках.">
+  <meta name="theme-color" content="#11101a">
+  <title>HyperSearch Cat Trade</title>
+  <link rel="stylesheet" href="/trade/terminal.css">
+  <script defer src="/trade/chart-library.js"></script>
+  <script type="module" src="/trade/terminal.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a href="/" class="brand"><span class="brand-mark" aria-hidden="true">✦</span><strong>HYPERSEARCH <span>CAT TRADE</span></strong></a>
+    <div class="top-right"><span class="demo">PAPER TRADING</span><button id="language" type="button" aria-label="English">EN</button></div>
+  </header>
+  <main>
+    <section class="workspace">
+      <section class="panel market" id="market">
+        <div class="market-top">
+          <div class="selectors">
+            <label><span data-copy="exchange">Биржа</span><select id="exchange"><option>Binance</option><option>Bybit</option><option>MEXC</option><option>Bitget</option></select></label>
+            <label><span data-copy="pair">Пара</span><select id="pair"><option value="BTCUSDT">BTC/USDT</option><option value="ETHUSDT">ETH/USDT</option><option value="SOLUSDT">SOL/USDT</option></select></label>
+          </div>
+          <div class="quote"><strong id="price">—</strong><small id="connection" role="status"></small></div>
+        </div>
+        <div class="tools">
+          <div id="frames" class="frames" aria-label="Таймфрейм"></div>
+          <details class="indicator-menu"><summary data-copy="indicators">Индикаторы</summary><div id="indicators"></div></details>
+          <button type="button" id="fullscreen" data-copy="fullscreen">На весь экран</button>
+        </div>
+        <div id="chart" aria-label="Свечной график"></div>
+      </section>
+      <section class="panel ticket">
+        <div class="ticket-art"><img src="/cats-banner.jpg" alt="" width="420" height="120"><h1 data-copy="ticket">Демо-ордер</h1></div>
+        <div class="ticket-body">
+          <div class="balance"><span data-copy="cash">Виртуальные средства</span><strong id="cash"></strong></div>
+          <label><span data-copy="mode">Режим</span><select id="mode"><option value="spot" data-copy="spot">Спот</option><option value="margin" data-copy="marginMode">Long / Short</option></select></label>
+          <label><span id="amount-label">Размер ордера, USDT</span><input id="amount" type="number" min="1" max="1000" step="0.01" value="10" inputmode="decimal"></label>
+          <label id="leverage-control" hidden><span data-copy="leverage">Плечо</span><input id="leverage" type="number" min="1" max="10" value="1" inputmode="numeric"></label>
+          <div class="estimate"><span data-copy="notional">Номинал</span><strong id="notional"></strong></div>
+          <p class="fine" data-copy="fees">Симуляция: комиссия 0,10% и проскальзывание 0,05% за сторону.</p>
+          <div class="trade-buttons"><button id="buy" class="buy" type="button">BUY</button><button id="sell" class="sell" type="button">SELL</button></div>
+          <p id="feedback" role="status"></p>
+        </div>
+      </section>
+    </section>
+    <section class="panel account">
+      <div class="account-top"><h2 data-copy="positions">Позиции</h2><button id="close-market" type="button" data-copy="closeMarket">Закрыть по текущей паре</button></div>
+      <div class="scroll"><table><thead><tr><th data-copy="market">Рынок</th><th data-copy="side">Сторона</th><th data-copy="quantity">Количество</th><th data-copy="entry">Вход</th><th data-copy="breakEven">Безубыток</th><th data-copy="net">Чистый P&L</th><th data-copy="close">Закрыть</th></tr></thead><tbody id="positions"></tbody></table></div>
+      <div class="account-top"><h2 data-copy="history">История сделок</h2><button id="reset" type="button" data-copy="reset">Сбросить демо</button></div>
+      <div class="scroll history"><table><thead><tr><th data-copy="time">Время</th><th data-copy="market">Рынок</th><th data-copy="action">Действие</th><th data-copy="quantity">Количество</th><th data-copy="fillPrice">Цена</th><th data-copy="fee">Комиссия</th><th data-copy="net">Чистый P&L</th></tr></thead><tbody id="history"></tbody></table></div>
+    </section>
+  </main>
+</body>
+</html>

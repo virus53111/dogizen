@@ -6,6 +6,12 @@ const app=express();app.disable('x-powered-by');
 app.use(express.json({limit:'32kb'}));
 mountAccounts(app);
 app.get('/healthz',(_req,res)=>res.send('ok'));
+const chartBundle = new URL('./lightweight-charts.standalone.production.js', import.meta.resolve('lightweight-charts'));
+app.get('/trade/chart-library.js', (_req, res) => res.sendFile(fileURLToPath(chartBundle)));
+app.use('/trade', (_req, res, next) => {
+ res.set('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' wss://data-stream.binance.vision wss://stream.bybit.com; frame-ancestors 'none'; base-uri 'none'");
+ next();
+});
 const jobs=[];
 for(const file of await readdir(new URL('./api/',import.meta.url))){
  if(!file.endsWith('.js'))continue;

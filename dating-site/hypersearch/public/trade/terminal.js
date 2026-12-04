@@ -1,0 +1,493 @@
+import { STARTING_CASH, createAccount, execute, breakEven, previewClose } from './paper.js';
+
+const $ = id => document.getElementById(id);
+const copy = {
+  exchange: ['Биржа', 'Exchange'], pair: ['Пара', 'Pair'], indicators: ['Индикаторы', 'Indicators'],
+  fullscreen: ['На весь экран', 'Full screen'], ticket: ['Демо-ордер', 'Paper order'],
+  cash: ['Виртуальные средства', 'Virtual cash'], mode: ['Режим', 'Mode'], spot: ['Спот', 'Spot'],
+  marginMode: ['Long / Short', 'Long / Short'], leverage: ['Плечо', 'Leverage'],
+  notional: ['Номинал', 'Notional'], fees: ['Симуляция: комиссия 0,10% и проскальзывание 0,05% за сторону.',
+    'Simulation: 0.10% fee and 0.05% slippage per side.'],
+  positions: ['Позиции', 'Positions'], closeMarket: ['Закрыть по текущей паре', 'Close selected market'],
+  market: ['Рынок', 'Market'], side: ['Сторона', 'Side'], quantity: ['Количество', 'Quantity'],
+  entry: ['Вход', 'Entry'], breakEven: ['Безубыток', 'Break-even'], net: ['Чистый P&L', 'Net P&L'],
+  close: ['Закрыть', 'Close'], history: ['История сделок', 'Trade history'], reset: ['Сбросить демо', 'Reset demo'],
+  time: ['Время', 'Time'], action: ['Действие', 'Action'], fillPrice: ['Цена', 'Price'], fee: ['Комиссия', 'Fee'],
+  amount: ['Размер ордера, USDT', 'Order size, USDT'], margin: ['Маржа, USDT', 'Margin, USDT'],
+  loading: ['Подключение…', 'Connecting…'], ws: ['WebSocket', 'WebSocket'], rest: ['REST · каждые 5 с', 'REST · every 5 s'],
+  stale: ['Котировки недоступны', 'Quotes unavailable'], timeframe: ['Таймфрейм', 'Time frame'],
+  emptyPositions: ['Нет открытых позиций', 'No open positions'], emptyHistory: ['Сделок пока нет', 'No fills yet'],
+  saved: ['Демо-сделка исполнена', 'Paper order filled'], balance: ['Недостаточно виртуальных средств', 'Insufficient virtual cash'],
+  noPosition: ['Нет позиции для закрытия', 'No position to close'], limit: ['Лимит позиции: 10 000 USDT', 'Position limit: 10,000 USDT'],
+  spotSize: ['Размер продажи превышает объём позиции', 'Sell amount exceeds the position size'],
+  invalid: ['Проверьте размер и плечо', 'Check the order size and leverage'],
+  resetConfirm: ['Сбросить позиции и историю демо-счёта?', 'Reset positions and paper history?'],
+  closeConfirm: ['Закрыть все демо-позиции на выбранном рынке?', 'Close all paper positions in this market?'],
+  entryLine: ['Вход', 'Entry'], exitLine: ['Безубыток', 'Break-even'],
+  storage: ['Не удалось сохранить демо-счёт в браузере', 'The browser could not save the paper account'],
+};
+const accountKey = 'hypersearch-paper-v1';
+function read(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+let lang = new URLSearchParams(location.search).get('lang') === 'en' ? 'en' : 'ru';
+const t = key => copy[key][lang === 'ru' ? 0 : 1];
+function number(value, digits = 2) {
+  return Number.isFinite(value) ? value.toLocaleString(lang, { maximumFractionDigits: digits, minimumFractionDigits: digits }) : '—';
+}
+let account = createAccount();
+try {
+  const saved = JSON.parse(read(accountKey));
+  if (Number.isFinite(saved?.cash) && Array.isArray(saved.positions) && Array.isArray(saved.fills)) account = saved;
+} catch {}
+function persist() {
+  try {
+    localStorage.setItem(accountKey, JSON.stringify(account));
+    return true;
+  } catch {
+    return false;
+  }
+}
+const LWC = window.LightweightCharts;
+const chart = LWC.createChart($('chart'), {
+  autoSize: true,
+  layout: { background: { color: '#171321' }, textColor: '#c9bad9', attributionLogo: true },
+  grid: { vertLines: { color: '#241c30' }, horzLines: { color: '#241c30' } },
+  rightPriceScale: { borderColor: '#332941' },
+  timeScale: { timeVisible: true, secondsVisible: false, borderColor: '#332941' },
+});
+const candleSeries = chart.addSeries(LWC.CandlestickSeries, {
+  upColor: '#c7f765', downColor: '#ff976f', wickUpColor: '#c7f765', wickDownColor: '#ff976f', borderVisible: false,
+});
+const volumeSeries = chart.addSeries(LWC.HistogramSeries, { priceScaleId: '', priceFormat: { type: 'volume' } });
+volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.83, bottom: 0 } });
+const markers = LWC.createSeriesMarkers(candleSeries, []);
+const frames = { '1s': 1, '5s': 5, '15s': 15, '30s': 30, '1m': 60, '3m': 180, '5m': 300, '15m': 900,
+  '30m': 1800, '1h': 3600, '4h': 14400, '1d': 86400 };
+const bybitFrames = { '1m': '1', '3m': '3', '5m': '5', '15m': '15', '30m': '30', '1h': '60', '4h': '240', '1d': 'D' };
+let frame = '1m';
+let bars = [];
+let quote = null;
+let stream = null;
+let lastStream = 0;
+let snapshot = null;
+let generation = 0;
+let controller;
+let interval;
+let heartbeat;
+let retry;
+let lines = [];
+let lastAction = 0;
+const selected = () => ({ exchange: $('exchange').value, symbol: $('pair').value });
+const keyFor = ({ exchange, symbol }) => exchange + ' · ' + symbol.replace('USDT', '/USDT');
+const marketKey = () => keyFor(selected());
+const fresh = () => navigator.onLine && quote && performance.now() - quote.updated < 12000;
+const positionAt = side => account.positions.find(p => p.key === marketKey() && p.side === side);
+const leverage = () => $('mode').value === 'spot' ? 1 : Number($('leverage').value);
+
+const indicators = [
+  ['EMA 9', 'ema', 9, '#c496ff'], ['EMA 21', 'ema', 21, '#6dd9ff'], ['EMA 50', 'ema', 50, '#f7ad76'],
+  ['EMA 100', 'ema', 100, '#fd829e'], ['EMA 200', 'ema', 200, '#92b7ff'],
+  ['SMA 20', 'sma', 20, '#ffc775'], ['VWAP UTC', 'vwap', 0, '#9de6d1'],
+];
+const active = new Map();
+for (const item of indicators) {
+  const label = document.createElement('label');
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.addEventListener('change', () => {
+    const [name, , , color] = item;
+    if (box.checked) active.set(name, chart.addSeries(LWC.LineSeries, { color, lineWidth: 1, lastValueVisible: false, priceLineVisible: false }));
+    else {
+      chart.removeSeries(active.get(name));
+      active.delete(name);
+    }
+    drawIndicators();
+  });
+  label.append(box, item[0]);
+  $('indicators').append(label);
+}
+const volumeLabel = document.createElement('label');
+const showVolume = document.createElement('input');
+showVolume.type = 'checkbox';
+showVolume.checked = true;
+showVolume.addEventListener('change', () => volumeSeries.applyOptions({ visible: showVolume.checked }));
+volumeLabel.append(showVolume, 'Volume');
+$('indicators').append(volumeLabel);
+
+function drawIndicators() {
+  for (const [name, type, period] of indicators) {
+    const series = active.get(name);
+    if (!series) continue;
+    let sum = 0;
+    let ema;
+    let volume = 0;
+    let day = -1;
+    const values = [];
+    for (const [index, bar] of bars.entries()) {
+      if (type === 'vwap') {
+        const utcDay = Math.floor(bar.time / 86400);
+        if (utcDay !== day) {
+          day = utcDay;
+          sum = 0;
+          volume = 0;
+        }
+        sum += (bar.high + bar.low + bar.close) / 3 * bar.volume;
+        volume += bar.volume;
+        if (volume) values.push({ time: bar.time, value: sum / volume });
+      } else {
+        sum += bar.close;
+        if (index >= period) sum -= bars[index - period].close;
+        if (index + 1 < period) continue;
+        ema = ema === undefined ? sum / period : ema + (bar.close - ema) * 2 / (period + 1);
+        values.push({ time: bar.time, value: type === 'ema' ? ema : sum / period });
+      }
+    }
+    series.setData(values);
+  }
+}
+function volumeBar(bar) {
+  return { time: bar.time, value: bar.volume, color: bar.close >= bar.open ? '#637d46' : '#855052' };
+}
+function decorate() {
+  for (const line of lines) candleSeries.removePriceLine(line);
+  lines = [];
+  for (const p of account.positions.filter(item => item.key === marketKey())) {
+    const color = p.side === 'short' ? '#ff976f' : '#c7f765';
+    lines.push(candleSeries.createPriceLine({ price: p.entry, color, title: t('entryLine') + ' ' + p.side.toUpperCase(), lineWidth: 1 }));
+    lines.push(candleSeries.createPriceLine({ price: breakEven(p), color: '#c496ff', title: t('exitLine'), lineWidth: 1 }));
+  }
+  const times = new Set(bars.map(bar => bar.time));
+  markers.setMarkers(account.fills.filter(fill => fill.key === marketKey()).map(fill => {
+    const time = Math.floor(fill.time / 1000 / frames[frame]) * frames[frame];
+    const buy = fill.close === (fill.side === 'short');
+    return { time, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: buy ? '#c7f765' : '#ff976f' };
+  }).filter(marker => times.has(marker.time)).sort((a, b) => a.time - b.time));
+}
+
+function addRow(body, values) {
+  const row = body.insertRow();
+  for (const value of values) {
+    const cell = row.insertCell();
+    if (value instanceof Node) cell.append(value);
+    else cell.textContent = value;
+  }
+  return row;
+}
+function empty(body, message) {
+  const cell = body.insertRow().insertCell();
+  cell.colSpan = 7;
+  cell.textContent = t(message);
+}
+function paintPositions() {
+  const body = $('positions');
+  body.replaceChildren();
+  if (!account.positions.length) empty(body, 'emptyPositions');
+  for (const p of account.positions) {
+    const available = p.key === marketKey() && fresh();
+    const pnl = available ? previewClose(p, quote.price).net : null;
+    const controls = document.createDocumentFragment();
+    for (const fraction of [0.25, 0.5, 1]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = fraction * 100 + '%';
+      button.disabled = !available;
+      button.addEventListener('click', () => trade([{ side: p.side, fraction }]));
+      controls.append(button);
+    }
+    const row = addRow(body, [p.key, p.side.toUpperCase(), number(p.quantity, 6), number(p.entry),
+      number(breakEven(p)), number(pnl), controls]);
+    row.cells[5].className = pnl === null ? '' : pnl < 0 ? 'loss' : 'gain';
+  }
+}
+function paintHistory() {
+  const body = $('history');
+  body.replaceChildren();
+  if (!account.fills.length) empty(body, 'emptyHistory');
+  for (const f of account.fills) {
+    const action = f.side === 'spot' ? (f.close ? 'SELL' : 'BUY') : (f.close ? 'CLOSE ' : 'OPEN ') + f.side.toUpperCase();
+    addRow(body, [new Date(f.time).toLocaleTimeString(lang), f.key, action, number(f.quantity, 6),
+      number(f.price), number(f.fee, 4), number(f.net)]);
+  }
+}
+let renderedAvailability;
+function paintQuote() {
+  const available = Boolean(fresh());
+  $('price').textContent = number(quote?.price) + (quote ? ' USDT' : '');
+  $('connection').textContent = t(available ? (performance.now() - lastStream < 6000 && lastStream ? 'ws' : 'rest') : (quote || !navigator.onLine || snapshot === false ? 'stale' : 'loading'));
+  $('buy').disabled = !available;
+  $('sell').disabled = !available || ($('mode').value === 'spot' && !positionAt('spot'));
+  $('close-market').disabled = !available || !account.positions.some(p => p.key === marketKey());
+  if (renderedAvailability !== available) {
+    renderedAvailability = available;
+    paintPositions();
+  } else {
+    for (const [index, p] of account.positions.entries()) {
+      const cell = $('positions').rows[index]?.cells[5];
+      if (!cell) continue;
+      const pnl = available && p.key === marketKey() ? previewClose(p, quote.price).net : null;
+      cell.textContent = number(pnl);
+      cell.className = pnl === null ? '' : pnl < 0 ? 'loss' : 'gain';
+    }
+  }
+}
+
+function trade(actions) {
+  if (!fresh()) return;
+  const time = Date.now();
+  if (time - lastAction < 350) return;
+  const next = structuredClone(account);
+  try {
+    for (const action of actions) {
+      execute(next, { key: marketKey(), mark: quote.price, amount: Number($('amount').value), leverage: leverage(),
+        id: crypto.randomUUID(), time, ...action });
+    }
+  } catch (error) {
+    $('feedback').textContent = t(Object.hasOwn(copy, error.message) ? error.message : 'invalid');
+    return;
+  }
+  lastAction = time;
+  account = next;
+  paintCash();
+  $('feedback').textContent = t(persist() ? 'saved' : 'storage');
+  paintPositions();
+  paintHistory();
+  paintQuote();
+  decorate();
+}
+
+function validBar(bar) {
+  return Number.isSafeInteger(bar.time) && bar.time > 0
+    && [bar.open, bar.high, bar.low, bar.close, bar.volume].every(Number.isFinite)
+    && bar.low > 0 && bar.high >= Math.max(bar.open, bar.close) && bar.low <= Math.min(bar.open, bar.close) && bar.volume >= 0;
+}
+function installBars(next, fit) {
+  bars = next;
+  candleSeries.setData(bars);
+  volumeSeries.setData(bars.map(volumeBar));
+  drawIndicators();
+  decorate();
+  if (fit) chart.timeScale().fitContent();
+}
+function updateBar(bar) {
+  const previous = bars.at(-1);
+  if (!validBar(bar) || !previous || bar.time < previous.time) return;
+  if (bar.time === previous.time) bars[bars.length - 1] = bar;
+  else bars.push(bar);
+  if (bars.length > 500) installBars(bars.slice(-300), false);
+  else {
+    candleSeries.update(bar);
+    volumeSeries.update(volumeBar(bar));
+    drawIndicators();
+    if (bar.time !== previous.time) decorate();
+  }
+  quote = { price: bar.close, updated: performance.now() };
+  lastStream = quote.updated;
+  paintQuote();
+}
+function startSocket(id, exchange, symbol) {
+  if (!['Binance', 'Bybit'].includes(exchange) || generation !== id || !navigator.onLine || !bars.length) return;
+  const topic = 'kline.' + bybitFrames[frame] + '.' + symbol;
+  const socket = new WebSocket(exchange === 'Binance'
+    ? 'wss://data-stream.binance.vision/ws/' + symbol.toLowerCase() + '@kline_' + frame
+    : 'wss://stream.bybit.com/v5/public/spot');
+  stream = socket;
+  socket.onopen = () => {
+    if (stream !== socket || exchange !== 'Bybit') return;
+    socket.send(JSON.stringify({ op: 'subscribe', args: [topic] }));
+    heartbeat = setInterval(() => {
+      if (socket.readyState === WebSocket.OPEN) socket.send('{"op":"ping"}');
+    }, 20000);
+  };
+  socket.onmessage = event => {
+    if (generation !== id || stream !== socket || !navigator.onLine) return;
+    try {
+      const message = JSON.parse(event.data);
+      const k = exchange === 'Binance' ? message.k : message.topic === topic && message.data?.[0];
+      if (!k || !Number.isFinite(message.E ?? message.ts) || Date.now() - (message.E ?? message.ts) > 12000) return;
+      updateBar({ time: Math.floor(Number(k.t ?? k.start) / 1000), open: Number(k.o ?? k.open),
+        high: Number(k.h ?? k.high), low: Number(k.l ?? k.low), close: Number(k.c ?? k.close), volume: Number(k.v ?? k.volume) });
+    } catch {}
+  };
+  socket.onclose = () => {
+    if (stream !== socket) return;
+    clearInterval(heartbeat);
+    stream = null;
+    lastStream = 0;
+    retry = setTimeout(() => startSocket(id, exchange, symbol), 9000);
+  };
+}
+
+function supported(value) {
+  const { exchange } = selected();
+  if (value === '1s') return exchange === 'Binance';
+  if (value === '3m') return exchange !== 'MEXC';
+  return frames[value] >= 60;
+}
+function paintFrames() {
+  $('frames').replaceChildren();
+  $('frames').setAttribute('aria-label', t('timeframe'));
+  for (const value of Object.keys(frames)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = value;
+    button.disabled = !supported(value);
+    button.setAttribute('aria-pressed', String(frame === value));
+    button.onclick = () => {
+      if (frame === value) return;
+      frame = value;
+      loadMarket();
+    };
+    $('frames').append(button);
+  }
+}
+
+function loadMarket() {
+  const id = ++generation;
+  controller?.abort();
+  controller = new AbortController();
+  const signal = controller.signal;
+  clearInterval(interval);
+  clearInterval(heartbeat);
+  clearTimeout(retry);
+  const old = stream;
+  stream = null;
+  old?.close();
+  quote = null;
+  snapshot = null;
+  lastStream = 0;
+  if (!supported(frame)) frame = '1m';
+  paintFrames();
+  paintPositions();
+  paintQuote();
+  installBars([], false);
+  chart.timeScale().applyOptions({ secondsVisible: frames[frame] < 60 });
+  $('feedback').textContent = '';
+  const { exchange, symbol } = selected();
+  let pending = false;
+  async function refresh() {
+    if (pending || !navigator.onLine) return;
+    pending = true;
+    try {
+      const params = new URLSearchParams({ exchange, symbol, frame });
+      const response = await fetch('/api/cat-market?' + params, { signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]) });
+      if (!response.ok) throw Error();
+      const data = await response.json();
+      if (generation !== id || !navigator.onLine) return;
+      const next = data.candles?.filter(validBar);
+      const tail = next?.at(-1);
+      const now = Math.floor(Date.now() / 1000);
+      if (!tail || tail.time < now - frames[frame] - 15 || tail.time > now + 5 || !Number.isFinite(data.receivedAt)) throw Error();
+      const first = !bars.length;
+      const latest = bars.at(-1);
+      if (!lastStream || performance.now() - lastStream > 6000) {
+        if (!latest || tail.time >= latest.time) {
+          installBars(next, first);
+          quote = { price: tail.close, updated: performance.now() };
+        }
+      }
+      snapshot = true;
+      if (first) startSocket(id, exchange, symbol);
+    } catch {
+      if (generation === id) {
+        snapshot = false;
+        if (!lastStream || performance.now() - lastStream > 6000) quote = null;
+      }
+    } finally {
+      pending = false;
+      if (generation === id) paintQuote();
+    }
+  }
+  refresh();
+  interval = setInterval(refresh, 5000);
+}
+function paintTicket() {
+  const spot = $('mode').value === 'spot';
+  $('amount-label').textContent = t(spot ? 'amount' : 'margin');
+  $('leverage-control').hidden = spot;
+  $('buy').textContent = spot ? 'BUY' : 'OPEN LONG';
+  $('sell').textContent = spot ? 'SELL' : 'OPEN SHORT';
+  $('notional').textContent = number(Number($('amount').value) * leverage()) + ' USDT';
+  paintQuote();
+}
+$('buy').onclick = () => trade([{ side: $('mode').value === 'spot' ? 'spot' : 'long' }]);
+$('sell').onclick = () => {
+  if ($('mode').value !== 'spot') {
+    trade([{ side: 'short' }]);
+    return;
+  }
+  const position = positionAt('spot');
+  if (!fresh() || !position) return;
+  const amount = Number($('amount').value);
+  if (!Number.isFinite(amount) || amount < 1 || amount > 1000) {
+    $('feedback').textContent = t('invalid');
+    return;
+  }
+  const fraction = amount / (position.quantity * quote.price);
+  if (fraction > 1.01) {
+    $('feedback').textContent = t('spotSize');
+    return;
+  }
+  trade([{ side: 'spot', fraction: Math.min(fraction, 1) }]);
+};
+$('close-market').onclick = () => {
+  if (fresh() && confirm(t('closeConfirm'))) {
+    trade(account.positions.filter(p => p.key === marketKey()).map(p => ({ side: p.side, fraction: 1 })));
+  }
+};
+$('reset').onclick = () => {
+  if (!confirm(t('resetConfirm'))) return;
+  account = createAccount();
+  paintCash();
+  $('feedback').textContent = persist() ? '' : t('storage');
+  paintPositions();
+  paintHistory();
+  paintQuote();
+  decorate();
+};
+$('fullscreen').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await $('market').requestFullscreen();
+  } catch {
+    $('market').classList.toggle('expanded');
+  }
+};
+if (!$('market').requestFullscreen) $('fullscreen').onclick = () => $('market').classList.toggle('expanded');
+$('exchange').onchange = $('pair').onchange = loadMarket;
+$('mode').onchange = $('amount').oninput = $('leverage').oninput = paintTicket;
+window.addEventListener('offline', () => {
+  quote = null;
+  snapshot = false;
+  paintQuote();
+});
+window.addEventListener('online', loadMarket);
+window.addEventListener('storage', event => {
+  if (event.key === accountKey) location.reload();
+});
+function localize() {
+  document.documentElement.lang = lang;
+  for (const node of document.querySelectorAll('[data-copy]')) node.textContent = t(node.dataset.copy);
+  $('language').textContent = lang === 'ru' ? 'EN' : 'RU';
+  $('language').setAttribute('aria-label', lang === 'ru' ? 'English' : 'Русский');
+  paintFrames();
+  paintTicket();
+  paintPositions();
+  paintHistory();
+  decorate();
+}
+$('language').onclick = () => {
+  lang = lang === 'ru' ? 'en' : 'ru';
+  const url = new URL(location.href);
+  url.searchParams.set('lang', lang);
+  history.replaceState(null, '', url);
+  $('feedback').textContent = '';
+  localize();
+};
+const paintCash = () => {
+  $('cash').textContent = number(account.cash ?? STARTING_CASH) + ' USDT';
+};
+setInterval(() => { paintCash(); paintQuote(); }, 600);
+localize();
+paintCash();
+loadMarket();

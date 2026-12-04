@@ -1,0 +1,69 @@
+* { box-sizing: border-box }
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #100f17; color: #f5efff; --line: #332941; --muted: #b6aac9; --lime: #c7f765; --orange: #ff976f }
+body { margin: 0 }
+[hidden] { display: none !important }
+button, select, input, summary { font: inherit }
+button, select, input, summary { border: 1px solid var(--line); background: #20192d; color: inherit; border-radius: 8px; padding: 8px 10px }
+button, summary, select { cursor: pointer }
+button:disabled { opacity: .43; cursor: default }
+button:not(:disabled):hover, summary:hover { border-color: #b590ff }
+:focus-visible { outline: 2px solid #c7a6ff; outline-offset: 3px }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px clamp(8px, 3vw, 40px); border-bottom: 1px solid var(--line); background: #15111f }
+.brand, .top-right { display: flex; gap: 8px; align-items: center }
+.brand { color: inherit; text-decoration: none; font-size: .88rem; line-height: 1.15; letter-spacing: .05em }
+.brand strong span { display: block; color: #c5a6ff }
+.brand-mark { color: var(--lime); font-size: 1.55rem }
+.demo { border: 1px solid #77619c; padding: 5px 8px; border-radius: 5px; font-size: .65rem; letter-spacing: .07em; color: #e2d0ff; white-space: nowrap }
+main { max-width: 1680px; margin: auto; padding: clamp(8px, 2vw, 26px) }
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(270px, 310px); align-items: start; gap: 12px }
+.panel { border: 1px solid var(--line); border-radius: 13px; background: #171321; min-width: 0 }
+.market-top, .tools, .account-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; flex-wrap: wrap }
+.selectors, .frames { display: flex; gap: 5px; flex-wrap: wrap }
+label { display: grid; gap: 5px; font-size: .82rem; color: var(--muted); min-width: 0 }
+label :is(select,input) { width: 100%; color: #f5efff }
+.quote { display: grid; gap: 4px; text-align: right }
+.quote strong, .balance strong { font-size: 1.23rem; font-variant-numeric: tabular-nums }
+.quote small, .fine, .estimate, .balance span { color: var(--muted); font-size: .77rem }
+.tools { justify-content: flex-start; font-size: .76rem; border-top: 1px solid var(--line) }
+.frames button { padding: 5px 7px }
+.frames button[aria-pressed=true] { border-color: #af89ff; background: #392451 }
+.indicator-menu { position: relative; z-index: 3 }
+#indicators { position: absolute; background: #21192e; padding: 8px; border: 1px solid var(--line); border-radius: 8px; min-width: 175px }
+#indicators label { display: flex; align-items: center; padding: 5px }
+#indicators input { width: auto; accent-color: #b990ff }
+#chart { height: clamp(345px, 59vh, 640px); min-width: 0; overflow: hidden; border-radius: 0 0 13px 13px }
+.market:fullscreen, .market.expanded { display: flex; flex-direction: column; border-radius: 0; background: #171321 }
+.market.expanded { position: fixed; inset: 0; z-index: 20 }
+.market:fullscreen #chart, .market.expanded #chart { flex: 1 }
+.ticket-art { height: 110px; position: relative; overflow: hidden; border-radius: 12px 12px 0 0; background: #361f50 }
+.ticket-art img { width: 100%; height: 100%; object-fit: cover; object-position: center; opacity: .55 }
+h1 { margin: 0; position: absolute; left: 14px; bottom: 10px; text-shadow: 0 2px 6px #000 }
+.ticket-body { display: grid; gap: 11px; padding: 14px }
+.balance, .estimate { display: flex; align-items: center; justify-content: space-between; gap: 5px }
+.fine, #feedback { margin: 0; line-height: 1.4 }
+#feedback { min-height: 1.4em; font-size: .82rem }
+.trade-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.trade-buttons button { min-height: 48px; font-weight: 850; color: #171221 }
+.buy { background: var(--lime) }
+.sell { background: var(--orange) }
+.account { margin-top: 12px }
+.account-top { border-bottom: 1px solid var(--line) }
+h2 { font-size: .95rem; margin: 0 }
+.scroll { overflow: auto }
+.history { max-height: 315px }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: .83rem; font-variant-numeric: tabular-nums }
+th, td { padding: 8px 12px; white-space: nowrap; border-bottom: 1px solid var(--line) }
+th { color: var(--muted); font-weight: 500 }
+td button { padding: 4px 7px; margin-right: 4px }
+.gain { color: var(--lime) }
+.loss { color: var(--orange) }
+@media (max-width: 780px) {
+  .workspace { grid-template-columns: minmax(0, 1fr) }
+  #chart { height: clamp(320px, 48vh, 480px) }
+  .ticket-art { height: 80px }
+}
+@media (max-width: 370px) {
+  .brand { font-size: .7rem }
+  .market-top, .tools { padding-inline: 8px }
+  .quote strong { font-size: .95rem }
+}
