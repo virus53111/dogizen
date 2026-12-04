@@ -1,4 +1,4 @@
-import { STARTING_CASH, createAccount, execute, breakEven, previewClose } from './paper.js';
+import { STARTING_CASH, createAccount, execute, breakEven, previewClose, entriesFor, realizedProfit } from './paper.js?v=2';
 
 const $ = id => document.getElementById(id);
 const copy = {
@@ -25,6 +25,17 @@ const copy = {
   closeConfirm: ['Закрыть все демо-позиции на выбранном рынке?', 'Close all paper positions in this market?'],
   entryLine: ['Вход', 'Entry'], exitLine: ['Безубыток', 'Break-even'],
   storage: ['Не удалось сохранить демо-счёт в браузере', 'The browser could not save the paper account'],
+  entries: ['Открытые входы', 'Open entries'],
+  emptyEntries: ['Нет открытых входов', 'No open entries'],
+  legacyEntry: ['Средняя цена старой позиции', 'Average entry of an older position'],
+  averageEntry: ['Средний вход', 'Average entry'],
+  totalPnl: ['Общий P&L', 'Total P&L'],
+  openPnl: ['Открытый P&L', 'Open P&L'],
+  realizedPnl: ['Зафиксированный P&L', 'Realized P&L'],
+  pnlNote: ['USDT · с учётом комиссии и проскальзывания при закрытии',
+    'USDT · includes fees and estimated slippage on exit'],
+  pnlWaiting: ['Ожидаем свежие котировки по всем открытым позициям',
+    'Waiting for fresh quotes for all open positions'],
 };
 const accountKey = 'hypersearch-paper-v1';
 function read(key) {
@@ -82,6 +93,48 @@ const selected = () => ({ exchange: $('exchange').value, symbol: $('pair').value
 const keyFor = ({ exchange, symbol }) => exchange + ' · ' + symbol.replace('USDT', '/USDT');
 const marketKey = () => keyFor(selected());
 const fresh = () => navigator.onLine && quote && performance.now() - quote.updated < 12000;
+const otherQuotes = new Map();
+let refreshingQuotes = false;
+let positionProfitCells = [];
+let entryProfitCells = [];
+let entryLines = [];
+const signed = new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero' });
+function profitText(value) {
+  if (!Number.isFinite(value)) return '—';
+  return lang === 'en' ? signed.format(value) : value.toLocaleString('ru', {
+    minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero',
+  });
+}
+function markFor(key) {
+  if (key === marketKey()) return fresh() ? quote.price : null;
+  const other = otherQuotes.get(key);
+  return navigator.onLine && other && performance.now() - other.updated < 12000 ? other.price : null;
+}
+async function refreshOtherQuotes() {
+  if (refreshingQuotes || !navigator.onLine) return;
+  refreshingQuotes = true;
+  const keys = new Set(account.positions.map(p => p.key));
+  for (const key of otherQuotes.keys()) if (!keys.has(key)) otherQuotes.delete(key);
+  try {
+    await Promise.all([...keys].filter(key => key !== marketKey()).map(async key => {
+      try {
+        const [exchange, pair] = key.split(' · ');
+        const params = new URLSearchParams({ exchange, symbol: pair.replace('/', ''), frame: '1m' });
+        const response = await fetch('/api/cat-market?' + params, { signal: AbortSignal.timeout(6000) });
+        if (!response.ok) throw Error();
+        const tail = (await response.json()).candles?.at(-1);
+        const now = Math.floor(Date.now() / 1000);
+        if (!tail || !validBar(tail) || tail.time < now - 75 || tail.time > now + 5) throw Error();
+        otherQuotes.set(key, { price: tail.close, updated: performance.now() });
+      } catch {
+        otherQuotes.delete(key);
+      }
+    }));
+  } finally {
+    refreshingQuotes = false;
+    paintProfit();
+  }
+}
 const positionAt = side => account.positions.find(p => p.key === marketKey() && p.side === side);
 const leverage = () => $('mode').value === 'spot' ? 1 : Number($('leverage').value);
 
@@ -152,9 +205,18 @@ function volumeBar(bar) {
 function decorate() {
   for (const line of lines) candleSeries.removePriceLine(line);
   lines = [];
+  entryLines = [];
   for (const p of account.positions.filter(item => item.key === marketKey())) {
     const color = p.side === 'short' ? '#ff976f' : '#c7f765';
-    lines.push(candleSeries.createPriceLine({ price: p.entry, color, title: t('entryLine') + ' ' + p.side.toUpperCase(), lineWidth: 1 }));
+    const entries = entriesFor(p);
+    for (const entry of entries) {
+      const line = candleSeries.createPriceLine({ price: entry.entry, color, lineWidth: 1 });
+      lines.push(line);
+      entryLines.push({ line, entry: { ...entry, key: p.key, side: p.side } });
+    }
+    if (entries.length > 1 && entries.some(entry => entry.entry !== p.entry)) {
+      lines.push(candleSeries.createPriceLine({ price: p.entry, color: '#80ddff', title: t('averageEntry'), lineWidth: 1 }));
+    }
     lines.push(candleSeries.createPriceLine({ price: breakEven(p), color: '#c496ff', title: t('exitLine'), lineWidth: 1 }));
   }
   const times = new Set(bars.map(bar => bar.time));
@@ -163,6 +225,7 @@ function decorate() {
     const buy = fill.close === (fill.side === 'short');
     return { time, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: buy ? '#c7f765' : '#ff976f' };
   }).filter(marker => times.has(marker.time)).sort((a, b) => a.time - b.time));
+  paintProfit();
 }
 
 function addRow(body, values) {
@@ -174,18 +237,22 @@ function addRow(body, values) {
   }
   return row;
 }
-function empty(body, message) {
+function empty(body, message, columns = 7) {
   const cell = body.insertRow().insertCell();
-  cell.colSpan = 7;
+  cell.colSpan = columns;
   cell.textContent = t(message);
 }
 function paintPositions() {
   const body = $('positions');
   body.replaceChildren();
+  const entries = $('entries');
+  entries.replaceChildren();
+  positionProfitCells = [];
+  entryProfitCells = [];
   if (!account.positions.length) empty(body, 'emptyPositions');
+  if (!account.positions.length) empty(entries, 'emptyEntries', 6);
   for (const p of account.positions) {
     const available = p.key === marketKey() && fresh();
-    const pnl = available ? previewClose(p, quote.price).net : null;
     const controls = document.createDocumentFragment();
     for (const fraction of [0.25, 0.5, 1]) {
       const button = document.createElement('button');
@@ -196,9 +263,46 @@ function paintPositions() {
       controls.append(button);
     }
     const row = addRow(body, [p.key, p.side.toUpperCase(), number(p.quantity, 6), number(p.entry),
-      number(breakEven(p)), number(pnl), controls]);
-    row.cells[5].className = pnl === null ? '' : pnl < 0 ? 'loss' : 'gain';
+      number(breakEven(p)), '—', controls]);
+    positionProfitCells.push({ cell: row.cells[5], position: p });
+    for (const entry of [...entriesFor(p)].reverse()) {
+      const time = entry.time ? new Date(entry.time).toLocaleTimeString(lang) : t('legacyEntry');
+      const entryRow = addRow(entries, [time, p.key, p.side.toUpperCase(), number(entry.quantity, 6), number(entry.entry), '—']);
+      entryProfitCells.push({ cell: entryRow.cells[5], position: { ...entry, key: p.key, side: p.side } });
+    }
   }
+  paintProfit();
+}
+function showProfit(node, value) {
+  const label = profitText(value);
+  if (node.textContent !== label) node.textContent = label;
+  node.className = Number.isFinite(value) && Math.abs(value) >= 0.005 ? value < 0 ? 'loss' : 'gain' : '';
+}
+function paintProfit() {
+  let open = 0;
+  let complete = true;
+  for (const { cell, position } of positionProfitCells) {
+    const mark = markFor(position.key);
+    const value = mark === null ? null : previewClose(position, mark).net;
+    showProfit(cell, value);
+    if (value === null) complete = false;
+    else open += value;
+  }
+  for (const { cell, position } of entryProfitCells) {
+    const mark = markFor(position.key);
+    showProfit(cell, mark === null ? null : previewClose(position, mark).net);
+  }
+  for (const { line, entry } of entryLines) {
+    const mark = markFor(entry.key);
+    const value = mark === null ? null : previewClose(entry, mark).net;
+    const title = t('entryLine') + ' ' + entry.side.toUpperCase() + '  ' + profitText(value);
+    if (line.options().title !== title) line.applyOptions({ title });
+  }
+  const realized = realizedProfit(account);
+  showProfit($('realized-pnl'), realized);
+  showProfit($('open-pnl'), complete ? open : null);
+  showProfit($('total-pnl'), complete ? open + realized : null);
+  $('pnl-note').textContent = t(complete ? 'pnlNote' : 'pnlWaiting');
 }
 function paintHistory() {
   const body = $('history');
@@ -206,8 +310,9 @@ function paintHistory() {
   if (!account.fills.length) empty(body, 'emptyHistory');
   for (const f of account.fills) {
     const action = f.side === 'spot' ? (f.close ? 'SELL' : 'BUY') : (f.close ? 'CLOSE ' : 'OPEN ') + f.side.toUpperCase();
-    addRow(body, [new Date(f.time).toLocaleTimeString(lang), f.key, action, number(f.quantity, 6),
-      number(f.price), number(f.fee, 4), number(f.net)]);
+    const row = addRow(body, [new Date(f.time).toLocaleTimeString(lang), f.key, action, number(f.quantity, 6),
+      number(f.price), number(f.fee, 4), '—']);
+    showProfit(row.cells[6], f.net);
   }
 }
 let renderedAvailability;
@@ -221,15 +326,7 @@ function paintQuote() {
   if (renderedAvailability !== available) {
     renderedAvailability = available;
     paintPositions();
-  } else {
-    for (const [index, p] of account.positions.entries()) {
-      const cell = $('positions').rows[index]?.cells[5];
-      if (!cell) continue;
-      const pnl = available && p.key === marketKey() ? previewClose(p, quote.price).net : null;
-      cell.textContent = number(pnl);
-      cell.className = pnl === null ? '' : pnl < 0 ? 'loss' : 'gain';
-    }
-  }
+  } else paintProfit();
 }
 
 function trade(actions) {
@@ -354,6 +451,7 @@ function loadMarket() {
   stream = null;
   old?.close();
   quote = null;
+  void refreshOtherQuotes();
   snapshot = null;
   lastStream = 0;
   if (!supported(frame)) frame = '1m';
@@ -458,6 +556,7 @@ $('exchange').onchange = $('pair').onchange = loadMarket;
 $('mode').onchange = $('amount').oninput = $('leverage').oninput = paintTicket;
 window.addEventListener('offline', () => {
   quote = null;
+  otherQuotes.clear();
   snapshot = false;
   paintQuote();
 });
@@ -488,6 +587,7 @@ const paintCash = () => {
   $('cash').textContent = number(account.cash ?? STARTING_CASH) + ' USDT';
 };
 setInterval(() => { paintCash(); paintQuote(); }, 600);
+setInterval(refreshOtherQuotes, 5000);
 localize();
 paintCash();
 loadMarket();

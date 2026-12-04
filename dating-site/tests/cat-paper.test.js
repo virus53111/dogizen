@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createAccount, execute, breakEven, previewClose } from '../hypersearch/public/trade/paper.js';
+import { createAccount, execute, breakEven, previewClose, entriesFor, realizedProfit } from '../hypersearch/public/trade/paper.js';
 
 const key = 'Binance · BTC/USDT';
 const order = (side, params = {}) => ({ key, side, id: 'open', time: 1, mark: 100, amount: 100, leverage: 1, ...params });
@@ -47,4 +47,37 @@ test('rejected orders preserve cash, fills and existing positions', () => {
     assert.throws(() => execute(account, action), { message });
     assert.deepEqual(account, original);
   }
+});
+
+
+test('keeps individual fills fixed and reconciles each entry to position and realized P&L', () => {
+  const account = createAccount();
+  execute(account, order('short', { leverage: 3 }));
+  execute(account, order('short', { id: 'second', mark: 110, leverage: 2 }));
+  const position = account.positions[0];
+  const [first, second] = entriesFor(position);
+  assert.notEqual(first.entry, second.entry);
+  near(realizedProfit(account), 0);
+  const mark = 95;
+  const sum = entriesFor(position).reduce((total, entry) =>
+    total + previewClose({ ...entry, side: position.side }, mark).net, 0);
+  near(sum, previewClose(position, mark).net);
+  execute(account, order('short', { id: 'partial', fraction: 0.5, mark }));
+  const [remainingFirst, remainingSecond] = entriesFor(position);
+  near(remainingFirst.entry, first.entry);
+  near(remainingSecond.entry, second.entry);
+  near(remainingFirst.quantity, first.quantity / 2);
+  near(realizedProfit(account), sum / 2);
+});
+
+test('older saved positions retain their average and are carried into later entries', () => {
+  const account = createAccount();
+  execute(account, order('long'));
+  const position = account.positions[0];
+  delete position.entries;
+  const average = position.entry;
+  execute(account, order('long', { id: 'later', mark: 110 }));
+  assert.equal(entriesFor(position).length, 2);
+  assert.equal(entriesFor(position)[0].id, 'legacy');
+  near(entriesFor(position)[0].entry, average);
 });

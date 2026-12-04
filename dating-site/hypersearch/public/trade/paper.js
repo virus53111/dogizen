@@ -8,6 +8,21 @@ export function createAccount() {
   return { cash: STARTING_CASH, positions: [], fills: [] };
 }
 
+export function entriesFor(position) {
+  return position.entries ?? [{
+    id: 'legacy',
+    entry: position.entry,
+    quantity: position.quantity,
+    openFees: position.openFees,
+  }];
+}
+
+export function realizedProfit(state) {
+  return state.cash - STARTING_CASH + state.positions.reduce(
+    (sum, position) => sum + position.margin + position.openFees, 0,
+  );
+}
+
 export function previewClose(position, mark, fraction = 1) {
   const quantity = position.quantity * fraction;
   const exposure = direction(position.side);
@@ -37,6 +52,11 @@ export function execute(state, order) {
     if (fraction === 1) {
       state.positions = state.positions.filter(item => item !== position);
     } else {
+      position.entries = entriesFor(position).map(entry => ({
+        ...entry,
+        quantity: entry.quantity * (1 - fraction),
+        openFees: entry.openFees * (1 - fraction),
+      }));
       position.quantity *= 1 - fraction;
       position.margin -= released;
       position.openFees *= 1 - fraction;
@@ -52,6 +72,8 @@ export function execute(state, order) {
     const price = mark * (1 + direction(side) * SLIPPAGE);
     const quantity = notional / price;
     const updated = position || { key, side, entry: 0, quantity: 0, margin: 0, openFees: 0 };
+    updated.entries = position ? entriesFor(position) : [];
+    updated.entries.push({ id, time, entry: price, quantity, openFees: fee });
     updated.entry = (updated.entry * updated.quantity + notional) / (updated.quantity + quantity);
     updated.quantity += quantity;
     updated.margin += amount;

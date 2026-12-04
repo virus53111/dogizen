@@ -8,9 +8,9 @@
   <title>HyperSearch Cat Trade</title>
   <link rel="icon" href="/market-mark.svg">
   <link rel="canonical" href="https://murdilimax.com/">
-  <link rel="stylesheet" href="/trade/terminal.css">
+  <link rel="stylesheet" href="/trade/terminal.css?v=2">
   <script defer src="/trade/chart-library.js"></script>
-  <script type="module" src="/trade/terminal.js"></script>
+  <script type="module" src="/trade/terminal.js?v=2"></script>
 </head>
 <body>
   <header class="top">
@@ -49,8 +49,16 @@
       </section>
     </section>
     <section class="panel account">
+      <dl class="pnl-summary">
+        <div><dt data-copy="totalPnl">Общий P&L</dt><dd id="total-pnl">—</dd></div>
+        <div><dt data-copy="openPnl">Открытый P&L</dt><dd id="open-pnl">—</dd></div>
+        <div><dt data-copy="realizedPnl">Зафиксированный P&L</dt><dd id="realized-pnl">—</dd></div>
+      </dl>
+      <p class="pnl-note" id="pnl-note" data-copy="pnlNote">USDT · с учётом комиссии и проскальзывания при закрытии</p>
       <div class="account-top"><h2 data-copy="positions">Позиции</h2><button id="close-market" type="button" data-copy="closeMarket">Закрыть по текущей паре</button></div>
       <div class="scroll"><table><thead><tr><th data-copy="market">Рынок</th><th data-copy="side">Сторона</th><th data-copy="quantity">Количество</th><th data-copy="entry">Вход</th><th data-copy="breakEven">Безубыток</th><th data-copy="net">Чистый P&L</th><th data-copy="close">Закрыть</th></tr></thead><tbody id="positions"></tbody></table></div>
+      <div class="account-top"><h2 data-copy="entries">Открытые входы</h2></div>
+      <div class="scroll entry-scroll"><table><thead><tr><th data-copy="time">Время</th><th data-copy="market">Рынок</th><th data-copy="side">Сторона</th><th data-copy="quantity">Количество</th><th data-copy="fillPrice">Цена</th><th data-copy="net">Чистый P&L</th></tr></thead><tbody id="entries"></tbody></table></div>
       <div class="account-top"><h2 data-copy="history">История сделок</h2><button id="reset" type="button" data-copy="reset">Сбросить демо</button></div>
       <div class="scroll history"><table><thead><tr><th data-copy="time">Время</th><th data-copy="market">Рынок</th><th data-copy="action">Действие</th><th data-copy="quantity">Количество</th><th data-copy="fillPrice">Цена</th><th data-copy="fee">Комиссия</th><th data-copy="net">Чистый P&L</th></tr></thead><tbody id="history"></tbody></table></div>
     </section>
