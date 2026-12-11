@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /owner
+Disallow: /account
+Disallow: /api/
+Sitemap: https://murdilimax.com/sitemap.xml
+

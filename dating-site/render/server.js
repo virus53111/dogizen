@@ -1,1 +1,1 @@
-import '../hypersearch/server.js';
+import '../market-terminal/server.mjs';
