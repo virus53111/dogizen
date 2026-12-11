@@ -38,6 +38,14 @@ async function orderBooks(market, labels, en) {
   return wrap(present.length ? "<p>Polymarket CLOB · " + (en ? "Read-only quotes" : "Котировки для просмотра") + "</p>" + present.join("") : "<p>" + unavailable + "</p>");
 }
 
+function availability(en) {
+  const title = en ? 'Regional availability' : 'Доступность по региону';
+  const button = en ? 'Check with Polymarket' : 'Проверить через Polymarket';
+  const note = en ? 'Trading on MURDILIMAX is disabled.' : 'Торговля на MURDILIMAX пока отключена.';
+  return '<section><h2>'+title+'</h2><p>'+note+'</p><button class="refresh" type="button" id="region-check">'+button+'</button><p id="region-result" role="status"></p></section>'+
+    '<script>(()=>{const b=document.getElementById("region-check"),s=document.getElementById("region-result"),en=document.documentElement.lang==="en";b.addEventListener("click",async()=>{b.disabled=true;s.textContent=en?"Checking…":"Проверяем…";try{const r=await fetch("https://polymarket.com/api/geoblock",{credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error();const v=await r.json();if(typeof v.blocked!=="boolean")throw Error();s.textContent=v.blocked?(en?"Polymarket restricts new orders from this region.":"Polymarket ограничивает новые ордера из этого региона."):(en?"Polymarket returned no IP block. This is not authorization to trade on MURDILIMAX.":"Polymarket не обнаружил блокировку по IP. Торговля на MURDILIMAX пока отключена.");}catch{s.textContent=en?"Could not verify regional availability.":"Не удалось проверить доступность для вашего региона."; }finally{b.disabled=false;}});})();</script>';
+}
+
 export default async function (req, res) {
   const slug = req.params.slug;
   if (typeof slug !== "string" || !/^[a-z0-9-]{1,250}$/.test(slug)) return res.status(404).send("Market not found");
@@ -61,6 +69,6 @@ export default async function (req, res) {
   const canonical=origin+path+(en?"?lang=en":"");
   res.setHeader("Content-Type","text/html; charset=utf-8");
   res.setHeader("Cache-Control","public, max-age=20");
-  return res.send('<!doctype html><html lang="'+(en?"en":"ru")+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+q+' · MURDILIMAX</title><link rel="canonical" href="'+canonical+'"><link rel="alternate" hreflang="ru" href="'+origin+path+'"><link rel="alternate" hreflang="en" href="'+origin+path+'?lang=en"><meta property="og:title" content="'+q+'"><meta property="og:url" content="'+canonical+'"><link rel="stylesheet" href="/style.css"><main><p><a href="'+(en?"/en":"/") + '#events">← MURDILIMAX</a> · <a href="'+path+(en?"":"?lang=en")+'">'+(en?"RU":"EN")+'</a></p><article class="eventcard"><h1>'+q+'</h1><p>'+ (en?"Market-implied probabilities · Polymarket":"Рыночные вероятности · Polymarket")+'</p><ul>'+rows+'</ul>'+book+'<h2>'+(en?"Market rules":"Правила рынка")+'</h2><p style="white-space:pre-wrap">'+description+'</p><a class="marketlink" href="https://polymarket.com/market/'+slug+'">'+(en?"Original market":"Оригинал рынка")+' ↗</a></article></main></html>');
+  return res.send('<!doctype html><html lang="'+(en?"en":"ru")+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+q+' · MURDILIMAX</title><link rel="canonical" href="'+canonical+'"><link rel="alternate" hreflang="ru" href="'+origin+path+'"><link rel="alternate" hreflang="en" href="'+origin+path+'?lang=en"><meta property="og:title" content="'+q+'"><meta property="og:url" content="'+canonical+'"><link rel="stylesheet" href="/style.css"><main><p><a href="'+(en?"/en":"/") + '#events">← MURDILIMAX</a> · <a href="'+path+(en?"":"?lang=en")+'">'+(en?"RU":"EN")+'</a></p><article class="eventcard"><h1>'+q+'</h1><p>'+ (en?"Market-implied probabilities · Polymarket":"Рыночные вероятности · Polymarket")+'</p><ul>'+rows+'</ul>'+book+availability(en)+'<h2>'+(en?"Market rules":"Правила рынка")+'</h2><p style="white-space:pre-wrap">'+description+'</p><a class="marketlink" href="https://polymarket.com/market/'+slug+'">'+(en?"Original market":"Оригинал рынка")+' ↗</a></article></main></html>');
 }
 
