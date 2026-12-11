@@ -69,6 +69,30 @@ function runPublicHandler(handler, key, req, res) {
   return task;
 }
 
+async function builderStatus(_req, res) {
+  const builderCode = process.env.POLYMARKET_BUILDER_CODE;
+  if (!/^0x[0-9a-f]{64}$/i.test(builderCode || '')) {
+    return res.status(503).json({ trading: 'disabled', error: 'Builder Code unavailable' });
+  }
+  try {
+    const response = await fetch('https://clob.polymarket.com/builder/trades?builder_code=' + builderCode, {
+      signal: AbortSignal.timeout(6000)
+    });
+    if (!response.ok) throw Error('Builder trades request failed');
+    const page = await response.json();
+    if (!Array.isArray(page.data)) throw Error('Invalid Builder trades response');
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    return res.json({
+      trading: 'disabled',
+      matchedTradesInFirstPage: page.data.length,
+      source: 'Polymarket CLOB',
+      checkedAt: new Date().toISOString()
+    });
+  } catch {
+    return res.status(503).json({ trading: 'disabled', error: 'Builder trades unavailable' });
+  }
+}
+
 const server = createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -104,9 +128,9 @@ const server = createServer(async (req, res) => {
     req.query = Object.fromEntries(url.searchParams);
     const slug = /^\/markets\/([a-z0-9-]{1,250})$/.exec(path)?.[1];
     if (slug) req.params = { slug };
-    const handler = path === '/api/markets' ? catalog : path === '/api/prices' ? prices : slug ? market : null;
+    const handler = path === '/api/markets' ? catalog : path === '/api/prices' ? prices : path === '/api/builder-status' ? builderStatus : slug ? market : null;
     if (!handler) return res.status(404).send('Not found');
-    const query = path === '/api/markets' ? ['category', 'cursor'] : path === '/api/prices' ? ['asset', 'range'] : ['lang'];
+    const query = path === '/api/markets' ? ['category', 'cursor'] : path === '/api/prices' ? ['asset', 'range'] : slug ? ['lang'] : [];
     const key = JSON.stringify([path, ...query.map(name => req.query[name] || '')]);
     const reply = await runPublicHandler(handler, key, req, res);
     for (const [k, v] of Object.entries(reply.headers)) res.setHeader(k, v);
