@@ -1,6 +1,5 @@
 export const access = "public";
 export const methods = ["GET"];
-const tags = { crypto: "crypto", sports: "sports", economy: "economics", tech: "tech" };
 function array(value) {
   try { const result = Array.isArray(value) ? value : JSON.parse(value); return Array.isArray(result) ? result : []; }
   catch { return []; }
@@ -18,7 +17,7 @@ function normalize(m,eventEnd) {
 export default async function (req, res) {
   const category = req.query.category ?? "all";
   const cursor = req.query.cursor ?? "";
-  if (typeof category !== "string" || (!["all","5m","15m"].includes(category) && !Object.hasOwn(tags, category)) ||
+  if (typeof category !== "string" || !["all","crypto","5m","15m"].includes(category) ||
       typeof cursor !== "string" || !/^[A-Za-z0-9_=-]{0,2048}$/.test(cursor))
     return res.status(400).json({ error: "Invalid catalog filter" });
   try {
@@ -38,13 +37,10 @@ export default async function (req, res) {
       res.setHeader("Cache-Control","public, max-age=8");
       return res.json({items:results.filter(Boolean),cursor:null,source:"Polymarket Gamma API",checkedAt:new Date().toISOString()});
     }
-    let tag = "";
-    if (category !== "all") {
-      const lookup = await fetch("https://gamma-api.polymarket.com/tags/slug/" + tags[category], { signal: AbortSignal.timeout(4500) });
-      if (!lookup.ok) throw Error("Tag service unavailable");
-      tag = String((await lookup.json()).id);
-      if (!/^\d+$/.test(tag)) throw Error("Invalid upstream tag");
-    }
+    const lookup = await fetch("https://gamma-api.polymarket.com/tags/slug/crypto", { signal: AbortSignal.timeout(4500) });
+    if (!lookup.ok) throw Error("Tag service unavailable");
+    const tag = String((await lookup.json()).id);
+    if (!/^\d+$/.test(tag)) throw Error("Invalid upstream tag");
     const query = "closed=false&limit=18&order=volume24hr&ascending=false" +
       (tag ? "&tag_id=" + tag : "") + (cursor ? "&after_cursor=" + encodeURIComponent(cursor) : "");
     const response = await fetch("https://gamma-api.polymarket.com/events/keyset?" + query, { signal: AbortSignal.timeout(7000) });
