@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node render/server.js",
+    "start": "node render/studio-server.mjs",
     "check": "node --check render/server.js && node --check render/runtime.js",
     "test": "node --test tests/*.test.js"
   },
