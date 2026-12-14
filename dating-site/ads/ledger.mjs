@@ -22,11 +22,17 @@ export function openLedger(path = ':memory:') {
     ) STRICT;
     CREATE TABLE IF NOT EXISTS reports (
       campaign TEXT NOT NULL REFERENCES campaigns(id), worker TEXT NOT NULL,
-      deadline INTEGER NOT NULL, evidence TEXT,
+      deadline INTEGER NOT NULL, evidence TEXT, review_note TEXT,
       status TEXT NOT NULL CHECK(status IN ('reserved','submitted','approved','rejected')),
       PRIMARY KEY(campaign, worker)
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS cancellations (
+      campaign TEXT PRIMARY KEY REFERENCES campaigns(id)
+    ) STRICT;
   `);
+  if (!db.prepare('PRAGMA table_info(reports)').all().some(column => column.name === 'review_note')) {
+    db.exec('ALTER TABLE reports ADD COLUMN review_note TEXT');
+  }
   // All amounts are test-only units of EUR × 10,000.
   const maximum = 1000000000000;
   function amount(value) {
@@ -88,6 +94,7 @@ export function openLedger(path = ':memory:') {
     reserve(id, worker, now = Date.now()) {
       return transaction(() => {
         const task = campaign(id);
+        if (db.prepare('SELECT 1 FROM cancellations WHERE campaign = ?').get(id)) throw Error('Campaign cancelled');
         if (task.advertiser === worker) throw Error('Cannot reserve own campaign');
         const active = db.prepare(`SELECT count(*) AS total FROM reports WHERE campaign = ?
           AND (status IN ('submitted','approved') OR (status = 'reserved' AND deadline > ?))`).get(id, now).total;
@@ -98,19 +105,31 @@ export function openLedger(path = ':memory:') {
         return deadline;
       });
     },
+    cancel(id, advertiser, now = Date.now()) {
+      return transaction(() => {
+        if (campaign(id).advertiser !== advertiser) throw Error('Campaign access denied');
+        const active = db.prepare(`SELECT 1 FROM reports WHERE campaign = ?
+          AND (status IN ('submitted','approved') OR (status = 'reserved' AND deadline > ?))`).get(id,now);
+        if (active) throw Error('Campaign has active reports');
+        db.prepare('INSERT INTO cancellations VALUES (?)').run(id);
+        const refund = balance(escrow(id));
+        if (refund) move('cancel:' + id,'Release unspent campaign reserve',[[escrow(id),-refund],[budget(advertiser),refund]]);
+        return refund;
+      });
+    },
     submit(id, worker, evidence, now = Date.now()) {
       if (typeof evidence !== 'string' || !evidence.trim() || evidence.length > 10000) throw Error('Invalid report');
       const updated = db.prepare(`UPDATE reports SET evidence = ?, status = 'submitted'
         WHERE campaign = ? AND worker = ? AND status = 'reserved' AND deadline > ?`).run(evidence, id, worker, now);
       if (updated.changes !== 1) throw Error('Reservation expired or report already submitted');
     },
-    review(id, advertiser, worker, approved) {
+    review(id, advertiser, worker, approved, note = '') {
       return transaction(() => {
         const task = campaign(id);
         if (task.advertiser !== advertiser) throw Error('Campaign access denied');
         if (typeof approved !== 'boolean') throw Error('Invalid review decision');
-        const updated = db.prepare(`UPDATE reports SET status = ? WHERE campaign = ? AND worker = ? AND status = 'submitted'`)
-          .run(approved ? 'approved' : 'rejected', id, worker);
+        const updated = db.prepare(`UPDATE reports SET status = ?, review_note = ? WHERE campaign = ? AND worker = ? AND status = 'submitted'`)
+          .run(approved ? 'approved' : 'rejected', note, id, worker);
         if (updated.changes !== 1) throw Error('No report awaiting review');
         if (approved) {
           move('reward:' + id + ':' + worker, 'Approved report', [
@@ -119,6 +138,17 @@ export function openLedger(path = ':memory:') {
             ['platform', task.fee]
           ]);
         }
+      });
+    },
+    requestRevision(id, advertiser, worker, note, now = Date.now()) {
+      if (typeof note !== 'string' || !note.trim() || note.length > 2000) throw Error('Invalid review note');
+      return transaction(() => {
+        if (campaign(id).advertiser !== advertiser) throw Error('Campaign access denied');
+        const deadline = now + 30 * 60 * 1000;
+        const updated = db.prepare(`UPDATE reports SET status = 'reserved', deadline = ?, review_note = ?
+          WHERE campaign = ? AND worker = ? AND status = 'submitted'`).run(deadline, note, id, worker);
+        if (updated.changes !== 1) throw Error('No report awaiting review');
+        return deadline;
       });
     },
     audit() {

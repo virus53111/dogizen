@@ -35,9 +35,17 @@ try {
   assert.equal(created.advertising,990000);
   assert.equal((await call({action:'reserve',id})).tasks[0].state,'reserved');
   assert.equal((await call({action:'submit',id,evidence:'Меню открывается'})).tasks[0].state,'submitted');
+  assert.equal((await call({action:'revise',id,note:'Уточните название пункта меню'})).tasks[0].state,'reserved');
+  assert.equal((await call({action:'submit',id,evidence:'Пункт меню называется «Задания»'})).tasks[0].state,'submitted');
   assert.equal((await call({action:'approve',id})).earnings,7000);
   await call({action:'approve',id},400);
   assert.equal((await call()).earnings,7000);
+  const second=await call({action:'create',title:'Отменяемая кампания',instruction:'Тест возврата',reward:7000,category:'ux'});
+  assert.equal(second.tasks[0].category,'ux');
+  const cancelled=await call({action:'cancel',id:second.tasks[0].id});
+  assert.equal(cancelled.advertising,990000);
+  assert.equal(cancelled.tasks[0].state,'cancelled');
+  await call({action:'reserve',id:second.tasks[0].id},400);
   cookie=undefined;
   assert.equal((await call()).tasks.length,0);
   console.log('OK: pages, session isolation, campaign, reserve, submission, review and duplicate protection');

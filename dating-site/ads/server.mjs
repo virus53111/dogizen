@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {openLedger} from './ledger.mjs';
+import {categories} from './categories.mjs';
 
 const port = Number(process.env.PORT || 4178);
 const sessions = new Map();
@@ -10,7 +11,8 @@ const fixture = {advertiser:'advertiser', worker:'worker'};
 const assets = new Map([
   ['/', ['text/html', 'index.html']],
   ['/app.css', ['text/css', 'app.css']],
-  ['/app.js', ['text/javascript', 'app.js']]
+  ['/app.js', ['text/javascript', 'app.js']],
+  ['/categories.mjs', ['text/javascript', 'categories.mjs']]
 ].map(([path,[type,file]]) => [path,[type,readFileSync(new URL(file,import.meta.url))]]));
 
 function reply(res, code, payload) {
@@ -74,21 +76,32 @@ export const server = createServer(async (req,res) => {
     if (req.method === 'POST') {
       if (input?.action === 'create') {
         if (tasks.length >= 30) return reply(res,400,{error:'Лимит кампаний в тестовом сеансе'});
-        const {title,instruction,reward} = input;
+        const {title,instruction,reward,category = 'other'} = input;
+        if (!Object.hasOwn(categories,category)) return reply(res,400,{error:'Выберите категорию задания.'});
         const {id,cost,fee} = ledger.create({advertiser:fixture.advertiser,title,instruction,reward,slots:1});
-        tasks.unshift({id,title,instruction,reward,cost,fee,state:'open'});
+        tasks.unshift({id,title,instruction,reward,cost,fee,category,state:'open'});
       } else {
         const task = tasks.find(item => item.id === input?.id);
         if (!task) return reply(res,404,{error:'Задание не найдено'});
         if (input.action === 'reserve') {
           task.deadline = ledger.reserve(task.id,fixture.worker);
           task.state = 'reserved';
+        } else if (input.action === 'cancel') {
+          ledger.cancel(task.id,fixture.advertiser);
+          task.state = 'cancelled';
         } else if (input.action === 'submit') {
           ledger.submit(task.id,fixture.worker,input.evidence);
           task.evidence = input.evidence;
           task.state = 'submitted';
+        } else if (input.action === 'revise') {
+          task.deadline = ledger.requestRevision(task.id,fixture.advertiser,fixture.worker,input.note);
+          task.reviewNote = input.note;
+          task.state = 'reserved';
         } else if (input.action === 'approve' || input.action === 'reject') {
-          ledger.review(task.id,fixture.advertiser,fixture.worker,input.action === 'approve');
+          if (input.action === 'reject' && (typeof input.note !== 'string' || !input.note.trim() || input.note.length > 2000))
+            return reply(res,400,{error:'Укажите причину отклонения.'});
+          ledger.review(task.id,fixture.advertiser,fixture.worker,input.action === 'approve',input.note || '');
+          task.reviewNote = input.note || '';
           task.state = input.action === 'approve' ? 'approved' : 'rejected';
         } else return reply(res,400,{error:'Действие недоступно'});
       }
@@ -100,7 +113,10 @@ export const server = createServer(async (req,res) => {
       'Invalid amount':'Укажите корректную сумму.',
       'Invalid campaign text':'Проверьте название и инструкцию.',
       'Invalid report':'Добавьте отчёт.',
+      'Invalid review note':'Укажите, что нужно доработать.',
       'No available slots':'Задание уже зарезервировано.',
+      'Campaign cancelled':'Кампания отменена.',
+      'Campaign has active reports':'Кампанию с активным резервом или отчётом отменить нельзя.',
       'No report awaiting review':'Этот отчёт уже обработан.',
       'Reservation expired or report already submitted':'Резерв истёк или отчёт уже отправлен.'
     };

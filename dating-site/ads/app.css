@@ -113,6 +113,16 @@ input,select,textarea { border-radius: 6px; border-color: #c4d2e5; }
 .empty-mark { display: grid; place-items: center; margin: 0 auto 15px; width: 49px; height: 54px; border-radius: 9px; border: 1px solid #b2c7ee; background: #eaf1ff; color: #32599a; font-size: 30px; box-shadow: 7px 6px 0 #f1f5fc; }
 .empty h2 { font-size: 20px; }
 .primary,.task button,.empty button { border-radius: 6px; }
+.category-list { display: grid; gap: 2px; }
+.category-list button { width: 100%; font-size: .87rem; }
+.views { display: flex; flex-wrap: wrap; gap: 3px 12px; padding: 0 20px; }
+.views button { border: 0; border-bottom: 3px solid transparent; background: none; padding: 7px 3px; color: var(--muted); }
+.views button[aria-pressed=true] { border-color: #244eaa; color: #233d70; font-weight: 700; }
+.task-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: .83rem; }
+@media(max-width:1020px) {
+  .category-list { flex-basis: 100%; display: flex; overflow: auto; }
+  .category-list button { width: auto; flex: 0 0 auto; }
+}
 @media(max-width:660px) {
   .top-inner { min-height: 60px; }
   .top .primary { font-size: .79rem; padding-inline: 8px; }

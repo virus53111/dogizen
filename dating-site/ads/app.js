@@ -1,9 +1,12 @@
+import {categories} from './categories.mjs';
 const $ = id => document.getElementById(id);
 let mode = 'worker';
+let view = 'all';
+let category = '';
 let data;
 let busy = false;
 const money = v => new Intl.NumberFormat('ru-LV',{style:'currency',currency:'EUR',maximumFractionDigits:4}).format(v / 10000);
-const states = {open:'Доступно',reserved:'В работе',submitted:'На проверке',approved:'Одобрено',rejected:'Отклонено'};
+const states = {open:'Доступно',reserved:'В работе',submitted:'На проверке',approved:'Одобрено',rejected:'Отклонено',cancelled:'Отменено'};
 function node(tag,text) {
   const el=document.createElement(tag);
   el.textContent=text;
@@ -23,6 +26,8 @@ function render() {
   $('list-title').textContent=buyer?'Мои кампании':'Задания';
   $('list-note').textContent=buyer?'Создавайте задания и проверяйте отчёты.':'Выберите задание и отправьте отчёт на проверку.';
   document.querySelectorAll('.switch button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.mode===mode)));
+  document.querySelectorAll('[data-category]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.category===category)));
+  document.querySelectorAll('[data-view]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.view===view)));
   if (!data) return;
   $('balance').textContent=money(buyer?data.advertising:data.earnings);
   $('tasks').replaceChildren();
@@ -30,7 +35,9 @@ function render() {
   const filter=$('filter').value;
   const tasks=data.tasks.filter(task=>{
     const state=task.state==='reserved' && task.deadline<=Date.now()?'open':task.state;
-    return (!filter||state===filter) && (task.title+' '+task.instruction).toLocaleLowerCase('ru').includes(search);
+    const inView=view==='all'||view===state||(view==='history'&&['approved','rejected','cancelled'].includes(state));
+    return inView && (!category||task.category===category) && (!filter||state===filter) &&
+      (task.title+' '+task.instruction).toLocaleLowerCase('ru').includes(search);
   });
   if ($('sort').value==='reward') tasks.sort((a,b)=>b.reward-a.reward);
   $('task-count').textContent=tasks.length+' из '+data.tasks.length;
@@ -43,7 +50,7 @@ function render() {
     empty.append(mark);
     empty.append(node('h2',data.tasks.length?'По вашему запросу ничего не найдено':'Заданий пока нет'));
     if (!data.tasks.length) empty.append(node('p','Создайте тестовое задание, чтобы пройти путь от публикации до проверки отчёта.'));
-    if (data.tasks.length) empty.append(button('Сбросить фильтры',()=>{$('search').value=$('filter').value='';render();}));
+    if (data.tasks.length) empty.append(button('Сбросить фильтры',()=>{$('search').value=$('filter').value='';view='all';category='';render();}));
     else empty.append(button('Создать первое задание',openCampaign));
     $('tasks').append(empty);
   }
@@ -56,12 +63,35 @@ function render() {
     title.append(node('strong',task.title),node('b',money(task.reward)));
     const badge=node('small',expired?'Резерв истёк':states[task.state]);
     badge.dataset.state=expired?'rejected':task.state;
-    row.append(title,node('p',task.instruction),badge);
+    const meta=node('div','');
+    meta.className='task-meta';
+    meta.append(badge,node('span',categories[task.category]||categories.other));
+    row.append(title,node('p',task.instruction),meta);
+    if (task.reviewNote) row.append(node('p','Комментарий к проверке: '+task.reviewNote));
     const actions=node('div','');
     actions.className='task-actions';
+    if (buyer && (task.state==='open'||expired||task.state==='rejected')) {
+      actions.append(button('Отменить и вернуть резерв',()=>update({action:'cancel',id:task.id})));
+    }
     if (buyer && task.evidence) row.append(node('p','Отчёт: '+task.evidence));
     if (buyer && task.state==='submitted') {
-      actions.append(button('Одобрить',()=>update({action:'approve',id:task.id})),button('Отклонить',()=>update({action:'reject',id:task.id})));
+      const review=node('form',''),label=node('label','Комментарий для исполнителя'),field=node('textarea','');
+      field.maxLength=2000;
+      label.append(field);
+      review.onsubmit=e=>e.preventDefault();
+      review.append(label);
+      row.append(review);
+      const decide=action=>{
+        if (!field.value.trim()) {
+          field.setCustomValidity('Укажите причину или что нужно исправить.');
+          field.reportValidity();
+          return;
+        }
+        update({action,id:task.id,note:field.value});
+      };
+      field.oninput=()=>field.setCustomValidity('');
+      actions.append(button('Одобрить',()=>update({action:'approve',id:task.id})),
+        button('На доработку',()=>decide('revise')),button('Отклонить',()=>decide('reject')));
     }
     if (!buyer && (task.state==='open'||expired)) actions.append(button('Взять задание',()=>update({action:'reserve',id:task.id})));
     if (!buyer && task.state==='reserved'&&!expired) {
@@ -95,6 +125,17 @@ async function update(payload) {
   } finally {busy=false;if(data) render();}
 }
 const form=$('create');
+for (const [id,label] of [['','Все категории'],...Object.entries(categories)]) {
+  const el=button(label,()=>{category=id;render();});
+  el.dataset.category=id;
+  $('categories').append(el);
+  if (id) form.elements.category.add(new Option(label,id));
+}
+document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>{
+  view=el.dataset.view;
+  $('filter').value='';
+  render();
+});
 function openCampaign() {
   mode='buyer';
   render();
@@ -110,8 +151,8 @@ function estimate() {
 form.oninput=estimate;
 form.onsubmit=async e=>{
   e.preventDefault();
-  const {title,instruction,reward}=Object.fromEntries(new FormData(form));
-  if (await update({action:'create',title,instruction,reward:Math.round(Number(reward)*10000)})) {form.reset();estimate();}
+  const {title,instruction,reward,category}=Object.fromEntries(new FormData(form));
+  if (await update({action:'create',title,instruction,category,reward:Math.round(Number(reward)*10000)})) {form.reset();estimate();}
 };
 document.querySelectorAll('[data-mode]').forEach(el=>el.addEventListener('click',()=>{mode=el.dataset.mode;render();}));
 estimate();
