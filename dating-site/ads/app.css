@@ -95,6 +95,10 @@ body { background: #e9eff7; }
 .filters { padding: 12px 20px; background: #f3f6fb; border-color: #dce5f1; }
 input,select,textarea { border-radius: 6px; border-color: #c4d2e5; }
 .listing { overflow: hidden; }
+.workspace:has(#placements) { grid-template-columns: minmax(0,2fr) minmax(240px,1fr); }
+@media(max-width:660px) {
+  .workspace:has(#placements) { grid-template-columns: 1fr; }
+}
 .account { padding: 0; }
 .wallet { border-radius: 12px 12px 0 0; background: #e1f3f3; color: #163d49; padding: 18px; border-bottom: 1px solid #c9e6e5; }
 .wallet output { font-size: clamp(30px,3vw,41px); line-height: 1.1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
@@ -143,3 +147,4 @@ input,select,textarea { border-radius: 6px; border-color: #c4d2e5; }
   .switch [aria-hidden] { width: 16px; }
   .list-head,.filters,.task { padding-inline: 12px; }
 }
+

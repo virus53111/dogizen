@@ -105,8 +105,10 @@ export const server = createServer(async (req,res) => {
     try { if (req.method === 'POST') input=await body(req); }
     catch { return reply(res,400,{error:'Некорректный запрос'}); }
     try {
+      const route=path.slice('/api/account/'.length);
+      if (process.env.RENDER && route==='market') return reply(res,404,{error:'Раздел заданий недоступен.'});
       const {cookie,...payload}=await handleMarket({
-        method:req.method,route:path.slice('/api/account/'.length),input,cookies:req.headers.cookie
+        method:req.method,route,input,cookies:req.headers.cookie
       });
       if (cookie) res.setHeader('Set-Cookie',cookie);
       return reply(res,200,payload);
@@ -116,6 +118,7 @@ export const server = createServer(async (req,res) => {
     }
   }
   if (path !== '/api/sandbox') return reply(res,404,{error:'Страница не найдена'});
+  if (process.env.RENDER) return reply(res,404,{error:'Раздел заданий недоступен.'});
   if (req.method !== 'GET' && req.method !== 'POST') return reply(res,405,{error:'Метод недоступен'});
   if (req.method === 'POST' && (!req.headers['content-type']?.startsWith('application/json') ||
       req.headers['sec-fetch-site'] === 'cross-site')) return reply(res,403,{error:'Запрос отклонён'});

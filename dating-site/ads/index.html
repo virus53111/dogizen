@@ -3,39 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="MurdiliMax — платформа микрозаданий. Создавайте кампании и проверяйте работу с отчётами в тестовом кабинете.">
+<meta name="description" content="MurdiliMax — размещение рекламных объявлений с оплатой криптовалютой.">
 <meta name="theme-color" content="#17253d">
 <link rel="canonical" href="https://murdilimax.com/">
 <link rel="stylesheet" href="/app.css">
-<title>MurdiliMax — биржа микрозаданий</title>
+<title>MurdiliMax — рекламные объявления</title>
 </head>
 <body>
-<header class="top"><div class="shell top-inner"><a class="brand" href="/"><span aria-hidden="true">M</span>MurdiliMax</a><span class="top-label">Биржа микрозаданий</span><button class="primary" id="new-task" type="button">＋ Разместить задание</button></div></header>
+<header class="top"><div class="shell top-inner"><a class="brand" href="/"><span aria-hidden="true">M</span>MurdiliMax</a><span class="top-label">Рекламные объявления</span><button class="primary" id="new-task" type="button">＋ Разместить объявление</button></div></header>
 <main class="shell workspace" id="work">
-  <nav class="switch" aria-label="Режим кабинета">
-    <h2>Кабинет</h2>
-    <button data-mode="worker" aria-pressed="true"><span aria-hidden="true">⌕</span>Найти задания</button>
-    <button data-mode="buyer" aria-pressed="false"><span aria-hidden="true">▤</span>Мои кампании</button>
-    <a href="#account"><span aria-hidden="true">◈</span>Баланс и бюджет</a>
-    <h2>Категории</h2>
-    <div id="categories" class="category-list"></div>
-  </nav>
   <section class="panel listing" aria-labelledby="list-title">
-    <div class="list-head"><div><h1 id="list-title">Задания</h1><p id="list-note">Выберите задание и отправьте отчёт на проверку.</p></div><span id="task-count"></span></div>
-    <div class="views" id="views" aria-label="Списки заданий">
-      <button type="button" data-view="all" aria-pressed="true">Каталог</button>
-      <button type="button" data-view="reserved" aria-pressed="false">В работе</button>
-      <button type="button" data-view="submitted" aria-pressed="false">На проверке</button>
-      <button type="button" data-view="history" aria-pressed="false">История</button>
-    </div>
-    <div class="filters">
-      <label>Поиск<input id="search" type="search" placeholder="Название или описание"></label>
-      <label>Статус<select id="filter"><option value="">Все задания</option><option value="open">Доступные</option><option value="reserved">В работе</option><option value="submitted">На проверке</option><option value="approved">Одобрены</option><option value="rejected">Отклонены</option></select></label>
-      <label>Сортировка<select id="sort"><option value="">Сначала новые</option><option value="reward">По вознаграждению</option></select></label>
-    </div>
-    <div id="tasks"></div>
-    <section id="placements" class="task" hidden aria-label="Рекламные объявления">
-      <h2>Рекламные объявления</h2><div id="placement-list"></div>
+    <div class="list-head"><div><h1 id="list-title">Рекламные объявления</h1><p id="list-note">Оплаченные объявления публикуются здесь на 7 дней.</p></div><span id="task-count" hidden></span></div>
+    <section id="placements" class="task" aria-label="Список рекламных объявлений">
+      <div id="placement-list"><p>Загрузка объявлений…</p></div>
     </section>
     <p id="status" role="status" aria-live="polite"></p>
   </section>
@@ -52,16 +32,13 @@
               <label id="display-name" hidden>Имя<input name="displayName" maxlength="60" autocomplete="nickname"></label>
               <label>Электронная почта<input type="email" name="email" required maxlength="254" autocomplete="username"></label>
               <label>Пароль<input type="password" name="password" required minlength="12" maxlength="128" autocomplete="current-password"></label>
-              <p>Имя автора и текст опубликованного задания видны участникам каталога.</p>
+              <p>Текст оплаченного объявления появится в публичном каталоге.</p>
               <button type="submit" class="primary">Войти</button>
             </form>
           </details>
           <div id="signed-in" hidden><p id="account-name"></p><button id="logout" type="button" class="primary">Выйти</button></div>
           <p id="auth-status" role="status"></p>
         </div>
-        <div class="wallet"><p>Начисления за задания</p><output id="earnings-balance">—</output><span>Учебный баланс · вывод недоступен</span></div>
-        <div class="wallet advertising-wallet"><p>Бюджет заданий</p><output id="advertising-balance">—</output><span>Учебный баланс · размещение рекламы оплачивается отдельно</span></div>
-        <details class="session" id="operations" hidden><summary>История операций</summary><ul id="operation-list"></ul></details>
         <details class="session" id="placement-checkout" hidden>
           <summary>Оплатить рекламу криптой</summary>
           <form id="placement-form">
@@ -73,18 +50,10 @@
           <div id="placement-invoices"></div>
           <p id="placement-status" role="status"></p>
         </details>
-        <details class="session"><summary>Как работает тестовый сеанс</summary><p id="session-note">Задания и баланс доступны в этом браузере до часа или до перезапуска сервера. Пополнения и выплаты отключены.</p></details>
-        <form id="create" hidden>
-          <h2>Новая кампания</h2>
-          <label>Название задания<input name="title" maxlength="120" required></label>
-          <label>Категория<select name="category" required></select></label>
-          <label>Инструкция<textarea name="instruction" maxlength="3000" rows="3" required></textarea></label>
-          <label>Вознаграждение, EUR<input name="reward" type="number" step="0.0001" min="0.0001" max="70" value="0.7000" required></label>
-          <p id="estimate"></p><button class="primary" type="submit">Создать кампанию</button>
-        </form>
   </aside>
 </main>
-<footer class="shell">MurdiliMax · Биржа заданий и рекламных объявлений</footer>
+<footer class="shell">MurdiliMax · Рекламные объявления</footer>
 <script type="module" src="/app.js"></script>
 </body>
 </html>
+
