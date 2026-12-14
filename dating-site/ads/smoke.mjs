@@ -28,7 +28,7 @@ try {
   }
   assert.equal((await (await request('/healthz')).json()).service,'murdilimax-ads');
   for (const path of ['/','/app.js','/app.css']) assert.equal((await request(path)).status,200,path);
-  assert.match(await (await request('/')).text(), /Тестовый кабинет/);
+  assert.match(await (await request('/')).text(), /Биржа микрозаданий/);
   assert.equal((await call()).advertising,1000000);
   const created=await call({action:'create',title:'Проверка сайта',instruction:'Опишите меню',reward:7000});
   const {id}=created.tasks[0];

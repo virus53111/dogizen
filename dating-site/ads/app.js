@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let mode = 'buyer';
+let mode = 'worker';
 let data;
 let busy = false;
 const money = v => new Intl.NumberFormat('ru-LV',{style:'currency',currency:'EUR',maximumFractionDigits:4}).format(v / 10000);
@@ -20,17 +20,36 @@ function render() {
   $('create').hidden=!buyer;
   $('create').querySelector('button').disabled=busy || !data;
   $('balance-label').textContent=buyer?'Рекламный баланс':'Начислено исполнителю';
-  $('list-title').textContent=buyer?'Ваши кампании':'Задания сеанса';
+  $('list-title').textContent=buyer?'Мои кампании':'Задания';
   document.querySelectorAll('.switch button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.mode===mode)));
   if (!data) return;
   $('balance').textContent=money(buyer?data.advertising:data.earnings);
   $('tasks').replaceChildren();
-  if (!data.tasks.length) $('tasks').append(node('p','Заданий пока нет. Создайте кампанию в режиме рекламодателя.'));
-  for (const task of data.tasks) {
+  const search=$('search').value.trim().toLocaleLowerCase('ru');
+  const filter=$('filter').value;
+  const tasks=data.tasks.filter(task=>{
+    const state=task.state==='reserved' && task.deadline<=Date.now()?'open':task.state;
+    return (!filter||state===filter) && (task.title+' '+task.instruction).toLocaleLowerCase('ru').includes(search);
+  });
+  if ($('sort').value==='reward') tasks.sort((a,b)=>b.reward-a.reward);
+  $('task-count').textContent=tasks.length+' / '+data.tasks.length;
+  if (!tasks.length) {
+    const empty=node('div','');
+    empty.className='empty';
+    empty.append(node('h2',data.tasks.length?'По вашему запросу ничего не найдено':'Заданий пока нет'));
+    if (!data.tasks.length) empty.append(node('p','Создайте тестовое задание, чтобы пройти путь от публикации до проверки отчёта.'));
+    if (data.tasks.length) empty.append(button('Сбросить фильтры',()=>{$('search').value=$('filter').value='';render();}));
+    else empty.append(button('Создать первое задание',openCampaign));
+    $('tasks').append(empty);
+  }
+  for (const task of tasks) {
     const row=node('article','');
     row.className='task';
     const expired=task.state==='reserved' && task.deadline<=Date.now();
-    row.append(node('strong',task.title),node('p',task.instruction),node('small',money(task.reward)+' · '+(expired?'Резерв истёк':states[task.state])));
+    const title=node('div','');
+    title.className='task-title';
+    title.append(node('strong',task.title),node('b',money(task.reward)));
+    row.append(title,node('p',task.instruction),node('small',expired?'Резерв истёк':states[task.state]));
     const actions=node('div','');
     actions.className='task-actions';
     if (buyer && task.evidence) row.append(node('p','Отчёт: '+task.evidence));
@@ -69,6 +88,14 @@ async function update(payload) {
   } finally {busy=false;if(data) render();}
 }
 const form=$('create');
+function openCampaign() {
+  mode='buyer';
+  render();
+  form.elements.title.focus();
+}
+$('new-task').onclick=openCampaign;
+$('search').oninput=render;
+$('filter').onchange=$('sort').onchange=render;
 function estimate() {
   const reward=Math.round(Number(form.elements.reward.value)*10000);
   $('estimate').textContent=reward>0?'Резерв '+money(reward+Math.ceil(reward*3/7))+' · комиссия '+money(Math.ceil(reward*3/7)):'';
@@ -81,4 +108,5 @@ form.onsubmit=async e=>{
 };
 document.querySelectorAll('[data-mode]').forEach(el=>el.addEventListener('click',()=>{mode=el.dataset.mode;render();}));
 estimate();
+render();
 void update();
