@@ -122,6 +122,9 @@ input,select,textarea { border-radius: 6px; border-color: #c4d2e5; }
 .account-access { padding: 14px; border-bottom: 1px solid var(--line); }
 .account-access summary { cursor: pointer; font-weight: 650; }
 .account-access p { font-size: .85rem; color: var(--muted); }
+.auth-switch { display:flex; gap:4px; padding:4px; margin-top:10px; background:#edf2f8; color:var(--ink); box-shadow:none; }
+.auth-switch button { flex:1; justify-content:center; font-size:.85rem; }
+.auth-switch button:hover { color:white; }
 .account-access:not([hidden]) + .wallet { border-radius: 0; }
 .advertising-wallet { border-radius: 0; background: #e6edff; color: #233d70; border-color: #d3ddf5; }
 #operation-list { margin: 8px 0 0; padding: 0; list-style: none; max-height: 270px; overflow: auto; }

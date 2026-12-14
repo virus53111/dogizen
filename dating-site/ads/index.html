@@ -42,21 +42,25 @@
   <aside class="panel account" id="account">
         <div class="account-access" id="account-access" hidden>
           <details id="signin">
-            <summary>Вход в общий каталог</summary>
+            <summary>Войти или зарегистрироваться</summary>
+            <div class="switch auth-switch" aria-label="Вход или регистрация">
+              <button id="auth-login" type="button" aria-pressed="true">Вход</button>
+              <button id="auth-register" type="button" aria-pressed="false">Регистрация</button>
+            </div>
             <form id="auth">
-              <label>Действие<select name="action"><option value="login">Войти</option><option value="register">Создать аккаунт</option></select></label>
+              <input name="action" type="hidden" value="login">
               <label id="display-name" hidden>Имя<input name="displayName" maxlength="60" autocomplete="nickname"></label>
               <label>Электронная почта<input type="email" name="email" required maxlength="254" autocomplete="username"></label>
               <label>Пароль<input type="password" name="password" required minlength="12" maxlength="128" autocomplete="current-password"></label>
-              <p>Пилотный каталог. Название, описание задания и имя автора видны другим участникам. Используйте отдельный пароль.</p>
+              <p>Имя автора и текст опубликованного задания видны участникам каталога.</p>
               <button type="submit" class="primary">Войти</button>
             </form>
           </details>
           <div id="signed-in" hidden><p id="account-name"></p><button id="logout" type="button" class="primary">Выйти</button></div>
           <p id="auth-status" role="status"></p>
         </div>
-        <div class="wallet"><p>Мой баланс</p><output id="earnings-balance">—</output><span>Тестовые EUR</span></div>
-        <div class="wallet advertising-wallet"><p>Рекламный баланс</p><output id="advertising-balance">—</output><span>Тестовые EUR</span></div>
+        <div class="wallet"><p>Начисления за задания</p><output id="earnings-balance">—</output><span>Учебный баланс · вывод недоступен</span></div>
+        <div class="wallet advertising-wallet"><p>Бюджет заданий</p><output id="advertising-balance">—</output><span>Учебный баланс · размещение рекламы оплачивается отдельно</span></div>
         <details class="session" id="operations" hidden><summary>История операций</summary><ul id="operation-list"></ul></details>
         <details class="session" id="placement-checkout" hidden>
           <summary>Оплатить рекламу криптой</summary>
@@ -80,7 +84,7 @@
         </form>
   </aside>
 </main>
-<footer class="shell">MurdiliMax · Тестовый запуск</footer>
+<footer class="shell">MurdiliMax · Биржа заданий и рекламных объявлений</footer>
 <script type="module" src="/app.js"></script>
 </body>
 </html>

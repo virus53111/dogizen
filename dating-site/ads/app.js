@@ -190,13 +190,17 @@ function showAccount(value) {
     'Задания и баланс доступны в этом браузере до часа или до перезапуска сервера. Пополнения и выплаты отключены.';
   render();
 }
-auth.elements.action.onchange=()=>{
-  const registering=auth.elements.action.value==='register';
+function authMode(registering) {
+  auth.elements.action.value=registering?'register':'login';
+  $('auth-login').setAttribute('aria-pressed',String(!registering));
+  $('auth-register').setAttribute('aria-pressed',String(registering));
   $('display-name').hidden=!registering;
   auth.elements.displayName.required=registering;
   auth.elements.password.autocomplete=registering?'new-password':'current-password';
   auth.querySelector('button').textContent=registering?'Создать аккаунт':'Войти';
-};
+}
+$('auth-login').onclick=()=>authMode(false);
+$('auth-register').onclick=()=>authMode(true);
 async function authRequest(route,payload) {
   const response=await fetch('/api/account/'+route,payload?{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
