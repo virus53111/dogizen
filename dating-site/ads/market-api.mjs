@@ -24,7 +24,7 @@ function details(input) {
   return {email,password};
 }
 
-export function marketApi(pool,{secure = true} = {}) {
+export function marketApi(pool,{secure = true, payments} = {}) {
   let authenticating = 0;
   const cookie = (token,age=lifetime) =>
     'mx_account='+token+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+age+(secure?'; Secure':'');
@@ -77,12 +77,45 @@ export function marketApi(pool,{secure = true} = {}) {
       }
     }
     const account = raw ? (await pool.query(sessionSql,[digest(raw)])).rows[0] : null;
-    if (method === 'GET' && route === 'session') return {account};
+    if (method === 'GET' && route === 'session') return {account,cryptoPayments:Boolean(payments)};
     if (method === 'POST' && route === 'logout') {
       if (raw) await pool.query('DELETE FROM mx.sessions WHERE token_hash=$1',[digest(raw)]);
       return {account:null,cookie:cookie('',0)};
     }
     if (!account) throw failure(401,'Войдите в аккаунт.');
+    if (route === 'placement' && payments) {
+      if (method === 'GET') {
+        const {rows}=await pool.query(`SELECT id,title,cents,invoice_id,created_at,checkout_url AS "checkoutUrl",paid_at AS "paidAt"
+          FROM mx.placements WHERE owner_id=$1 ORDER BY created_at DESC LIMIT 20`,[account.id]);
+        const recent=rows.filter(row=>row.invoice_id&&!row.paidAt&&Date.now()-new Date(row.created_at).getTime()<3600000).slice(0,3);
+        await Promise.allSettled(recent.map(async row=>{
+          if (await payments.verifyPayment({id:Number(row.invoice_id),reference:row.id,cents:row.cents})) {
+            const result=await pool.query(`UPDATE mx.placements SET paid_at=coalesce(paid_at,now())
+              WHERE id=$1 RETURNING paid_at`,[row.id]);
+            row.paidAt=result.rows[0].paid_at;
+          }
+        }));
+        return {items:rows.map(({invoice_id,created_at,...item})=>item)};
+      }
+      if (input?.action === 'check') {
+        if (!uuid.test(input.id||'')) throw failure(400,'Некорректный счёт.');
+        const row=(await pool.query('SELECT * FROM mx.placements WHERE id=$1 AND owner_id=$2',[input.id,account.id])).rows[0];
+        if (!row?.invoice_id) throw failure(404,'Счёт не найден.');
+        const paid=Boolean(row.paid_at)||await payments.verifyPayment({id:Number(row.invoice_id),reference:row.id,cents:row.cents});
+        if (paid) await pool.query('UPDATE mx.placements SET paid_at=now() WHERE id=$1 AND paid_at IS NULL',[row.id]);
+        return {paid};
+      }
+      const {title,description}=input||{};
+      if (typeof title!=='string'||typeof description!=='string'||!title.trim()||!description.trim()||
+          title.length>120||description.length>500) throw failure(400,'Укажите название и текст объявления.');
+      const recent=await pool.query("SELECT count(*)::int AS total FROM mx.placements WHERE owner_id=$1 AND created_at>now()-interval '30 minutes'",[account.id]);
+      if (recent.rows[0].total>=5) throw failure(429,'Слишком много счетов. Повторите позже.');
+      const row=(await pool.query(`INSERT INTO mx.placements(owner_id,title,description,cents)
+        VALUES($1,$2,$3,500) RETURNING id,cents`,[account.id,title.trim(),description.trim()])).rows[0];
+      const invoice=await payments.createInvoice({reference:row.id,cents:row.cents});
+      await pool.query('UPDATE mx.placements SET invoice_id=$1,checkout_url=$2 WHERE id=$3',[invoice.id,invoice.url,row.id]);
+      return {id:row.id,checkoutUrl:invoice.url};
+    }
     if (method === 'GET' && route === 'market') {
       const {rows} = await pool.query(`
         SELECT c.id,c.title,c.instruction,c.category,c.reward::int,c.fee::int,

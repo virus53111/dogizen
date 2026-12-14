@@ -34,6 +34,9 @@
       <label>Сортировка<select id="sort"><option value="">Сначала новые</option><option value="reward">По вознаграждению</option></select></label>
     </div>
     <div id="tasks"></div>
+    <section id="placements" class="task" hidden aria-label="Рекламные объявления">
+      <h2>Рекламные объявления</h2><div id="placement-list"></div>
+    </section>
     <p id="status" role="status" aria-live="polite"></p>
   </section>
   <aside class="panel account" id="account">
@@ -55,6 +58,17 @@
         <div class="wallet"><p>Мой баланс</p><output id="earnings-balance">—</output><span>Тестовые EUR</span></div>
         <div class="wallet advertising-wallet"><p>Рекламный баланс</p><output id="advertising-balance">—</output><span>Тестовые EUR</span></div>
         <details class="session" id="operations" hidden><summary>История операций</summary><ul id="operation-list"></ul></details>
+        <details class="session" id="placement-checkout" hidden>
+          <summary>Оплатить рекламу криптой</summary>
+          <form id="placement-form">
+            <p>Публикация текстового объявления на 7 дней · 5,00 € в криптовалюте.</p>
+            <label>Заголовок<input name="title" maxlength="120" required></label>
+            <label>Текст объявления<textarea name="description" rows="3" maxlength="500" required></textarea></label>
+            <button type="submit" class="primary">Выставить счёт</button>
+          </form>
+          <div id="placement-invoices"></div>
+          <p id="placement-status" role="status"></p>
+        </details>
         <details class="session"><summary>Как работает тестовый сеанс</summary><p id="session-note">Задания и баланс доступны в этом браузере до часа или до перезапуска сервера. Пополнения и выплаты отключены.</p></details>
         <form id="create" hidden>
           <h2>Новая кампания</h2>

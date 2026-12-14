@@ -4,13 +4,15 @@ import {readFileSync} from 'node:fs';
 import {openLedger} from './ledger.mjs';
 import {categories} from './categories.mjs';
 import {marketApi} from './market-api.mjs';
+import {cryptoPay} from './crypto-pay.mjs';
 
-let handleMarket;
+let handleMarket,pool,payments;
 if (process.env.MX_MARKET_DATABASE_URL) {
   const {default:pg} = await import('pg');
-  const pool = new pg.Pool({connectionString:process.env.MX_MARKET_DATABASE_URL,max:4,connectionTimeoutMillis:10000});
+  pool = new pg.Pool({connectionString:process.env.MX_MARKET_DATABASE_URL,max:4,connectionTimeoutMillis:10000});
   pool.on('error',error=>console.error('Market connection:',error.code||error.name));
-  handleMarket = marketApi(pool,{secure:Boolean(process.env.RENDER)});
+  if (process.env.MX_CRYPTO_PAY_TOKEN) payments=cryptoPay({token:process.env.MX_CRYPTO_PAY_TOKEN});
+  handleMarket = marketApi(pool,{secure:Boolean(process.env.RENDER),payments});
 }
 
 const port = Number(process.env.PORT || 4178);
@@ -49,7 +51,7 @@ function getSession(req, res) {
   return session;
 }
 
-async function body(req) {
+async function bytes(req) {
   let length = 0;
   const chunks = [];
   for await (const chunk of req) {
@@ -57,7 +59,10 @@ async function body(req) {
     if (length > 16000) throw Error('Запрос слишком большой');
     chunks.push(chunk);
   }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  return Buffer.concat(chunks);
+}
+async function body(req) {
+  return JSON.parse((await bytes(req)).toString('utf8'));
 }
 
 export const server = createServer(async (req,res) => {
@@ -70,6 +75,26 @@ export const server = createServer(async (req,res) => {
     const [type,data] = assets.get(path);
     res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'});
     return res.end(req.method === 'HEAD' ? undefined : data);
+  }
+  if (path === '/api/crypto-pay/webhook' && req.method === 'POST' && payments) {
+    let id;
+    try { id=payments.invoiceFromWebhook(await bytes(req),req.headers['crypto-pay-api-signature']); }
+    catch { return reply(res,403,{error:'Invalid notification'}); }
+    if (!id) return reply(res,200,{ok:true});
+    try {
+      const {rows:[row]}=await pool.query('SELECT id,cents,paid_at FROM mx.placements WHERE invoice_id=$1',[id]);
+      if (!row) return reply(res,503,{error:'Invoice unavailable'});
+      if (!row.paid_at && await payments.verifyPayment({id,reference:row.id,cents:row.cents}))
+        await pool.query('UPDATE mx.placements SET paid_at=now() WHERE id=$1 AND paid_at IS NULL',[row.id]);
+      return reply(res,200,{ok:true});
+    } catch { return reply(res,503,{error:'Verification unavailable'}); }
+  }
+  if (path === '/api/placements' && req.method === 'GET' && payments) {
+    try {
+      const {rows}=await pool.query(`SELECT title,description FROM mx.placements
+        WHERE paid_at > now()-interval '7 days' ORDER BY paid_at DESC LIMIT 10`);
+      return reply(res,200,{items:rows});
+    } catch { return reply(res,503,{error:'Placements unavailable'}); }
   }
   if (path.startsWith('/api/account/')) {
     if (!handleMarket) return reply(res,503,{error:'Постоянные кабинеты пока недоступны.'});
