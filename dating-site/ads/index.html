@@ -3,17 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="MurdiliMax — размещение рекламных объявлений с оплатой криптовалютой.">
+<meta name="description" content="Разместите текстовое объявление о сервисе, товаре или проекте в каталоге MurdiliMax. Публикация на 7 дней за 5 € с оплатой криптовалютой через Crypto Pay.">
 <meta name="theme-color" content="#17253d">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:site_name" content="MurdiliMax">
+<meta property="og:title" content="MurdiliMax — разместить рекламное объявление">
+<meta property="og:description" content="Публикация на 7 дней за 5 €. Оплата криптовалютой через Crypto Pay.">
+<meta property="og:url" content="https://murdilimax.com/">
+<meta property="og:image" content="https://murdilimax.com/campaign-collage.webp">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://murdilimax.com/">
 <link rel="stylesheet" href="/app.css">
-<title>MurdiliMax — рекламные объявления</title>
+<title>Разместить рекламное объявление за 5 € — MurdiliMax</title>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"MurdiliMax","url":"https://murdilimax.com/","inLanguage":"ru"}</script>
 </head>
 <body>
 <header class="top"><div class="shell top-inner"><a class="brand" href="/"><span aria-hidden="true">M</span>MurdiliMax</a><span class="top-label">Рекламные объявления</span><button class="primary" id="new-task" type="button">＋ Разместить объявление</button></div></header>
-<main class="shell workspace" id="work">
+<main>
+<section class="shell campaign-hero" aria-labelledby="hero-title">
+  <div class="hero-copy">
+    <h1 id="hero-title">Дайте своему проекту место в каталоге</h1>
+    <p>Расскажите о товаре, услуге или запуске. Подготовьте текст, оплатите счёт в криптовалюте, и объявление появится в публичном каталоге.</p>
+    <a class="browse-link" href="#placements">Смотреть объявления ↓</a>
+  </div>
+  <div class="hero-art"><img src="/campaign-collage.webp" width="1200" height="800" alt="Коллаж с городским рекламным экраном, ноутбуком и цветными афишами" fetchpriority="high"></div>
+  <dl class="offer-line"><div><dt>Стоимость</dt><dd>5 €</dd></div><div><dt>Размещение</dt><dd>7 дней</dd></div><div><dt>Оплата</dt><dd>Crypto Pay</dd></div></dl>
+</section>
+<div class="shell workspace" id="work">
   <section class="panel listing" aria-labelledby="list-title">
-    <div class="list-head"><div><h1 id="list-title">Рекламные объявления</h1><p id="list-note">Оплаченные объявления публикуются здесь на 7 дней.</p></div><span id="task-count" hidden></span></div>
+    <div class="list-head"><h2 id="list-title">Рекламные объявления</h2></div>
     <section id="placements" class="task" aria-label="Список рекламных объявлений">
       <div id="placement-list"><p>Загрузка объявлений…</p></div>
     </section>
@@ -51,6 +70,15 @@
           <p id="placement-status" role="status"></p>
         </details>
   </aside>
+</div>
+<section class="shell guide" aria-labelledby="guide-title">
+  <h2 id="guide-title">Как разместить рекламу</h2>
+  <ol class="guide-steps"><li><strong>Войдите по почте</strong><p>Создайте аккаунт, чтобы сохранять и проверять свои счета.</p></li><li><strong>Подготовьте объявление</strong><p>Напишите заголовок до 120 символов и поясните предложение в тексте до 500 символов.</p></li><li><strong>Оплатите счёт</strong><p>Сайт откроет счёт в Telegram. После подтверждения Crypto Pay объявление появится в каталоге.</p></li></ol>
+  <h2>Вопросы о размещении</h2>
+  <details><summary>Когда начинается срок размещения?</summary><p>Срок начинается, когда сайт получает и проверяет подтверждение платежа. Объявление показывается в каталоге семь дней.</p></details>
+  <details><summary>Что можно разместить?</summary><p>Текст о товаре, услуге или проекте. Укажите, что вы предлагаете и как заинтересованный читатель может с вами связаться.</p></details>
+  <details><summary>Где посмотреть статус счёта?</summary><p>Войдите в аккаунт и откройте «Оплатить рекламу криптой». Здесь видны ссылки на счета и отметки об оплате.</p></details>
+</section>
 </main>
 <footer class="shell">MurdiliMax · Рекламные объявления</footer>
 <script type="module" src="/app.js"></script>

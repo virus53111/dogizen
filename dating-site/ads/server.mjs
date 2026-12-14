@@ -23,7 +23,9 @@ const assets = new Map([
   ['/', ['text/html', 'index.html']],
   ['/app.css', ['text/css', 'app.css']],
   ['/app.js', ['text/javascript', 'app.js']],
-  ['/categories.mjs', ['text/javascript', 'categories.mjs']]
+  ['/categories.mjs', ['text/javascript', 'categories.mjs']],
+  ['/robots.txt', ['text/plain', 'robots.txt']],
+  ['/sitemap.xml', ['application/xml', 'sitemap.xml']]
 ].map(([path,[type,file]]) => [path,[type,readFileSync(new URL(file,import.meta.url))]]));
 
 function reply(res, code, payload) {
@@ -71,6 +73,13 @@ export const server = createServer(async (req,res) => {
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
   if (path === '/healthz') return reply(res,200,{ok:true,service:'murdilimax-ads'});
+  if (path === '/campaign-collage.webp' && ['GET','HEAD'].includes(req.method)) {
+    try {
+      const art=readFileSync(new URL('campaign-collage.webp',import.meta.url));
+      res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=86400'});
+      return res.end(req.method==='HEAD'?undefined:art);
+    } catch { return reply(res,404,{error:'Image unavailable'}); }
+  }
   if ((req.method === 'GET' || req.method === 'HEAD') && assets.has(path)) {
     const [type,data] = assets.get(path);
     res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'});
