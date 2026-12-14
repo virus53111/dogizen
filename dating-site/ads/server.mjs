@@ -5,6 +5,7 @@ import {openLedger} from './ledger.mjs';
 import {categories} from './categories.mjs';
 import {marketApi} from './market-api.mjs';
 import {cryptoPay} from './crypto-pay.mjs';
+import {googleAuth} from './google-auth.mjs';
 
 let handleMarket,pool,payments;
 if (process.env.MX_MARKET_DATABASE_URL) {
@@ -15,6 +16,7 @@ if (process.env.MX_MARKET_DATABASE_URL) {
   handleMarket = marketApi(pool,{secure:Boolean(process.env.RENDER),payments});
 }
 
+const google=googleAuth(pool,{clientId:process.env.MX_GOOGLE_CLIENT_ID,clientSecret:process.env.MX_GOOGLE_CLIENT_SECRET});
 const port = Number(process.env.PORT || 4178);
 const sessions = new Map();
 const lifetime = 60 * 60 * 1000;
@@ -72,6 +74,10 @@ export const server = createServer(async (req,res) => {
   res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+  if (['/api/google/start','/api/google/callback'].includes(path) && req.method==='GET') {
+    if (!google) return reply(res,503,{error:'Google OAuth не настроен.'});
+    return google(req,res,path);
+  }
   if (path === '/healthz') return reply(res,200,{ok:true,service:'murdilimax-ads'});
   if (path === '/campaign-collage.webp' && ['GET','HEAD'].includes(req.method)) {
     try {
@@ -122,7 +128,7 @@ export const server = createServer(async (req,res) => {
         method:req.method,route,input,cookies:req.headers.cookie
       });
       if (cookie) res.setHeader('Set-Cookie',cookie);
-      return reply(res,200,payload);
+      return reply(res,200,route==='session'?{...payload,googleAvailable:Boolean(google)}:payload);
     } catch (error) {
       if (!error.status) console.error('Market request:',error.code||error.name);
       return reply(res,error.status||503,{error:error.status?error.message:'Сервис временно недоступен.'});
