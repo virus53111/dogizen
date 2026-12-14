@@ -1,0 +1,110 @@
+import {createServer} from 'node:http';
+import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {openLedger} from './ledger.mjs';
+
+const port = Number(process.env.PORT || 4178);
+const sessions = new Map();
+const lifetime = 60 * 60 * 1000;
+const fixture = {advertiser:'advertiser', worker:'worker'};
+const assets = new Map([
+  ['/', ['text/html', 'index.html']],
+  ['/app.css', ['text/css', 'app.css']],
+  ['/app.js', ['text/javascript', 'app.js']]
+].map(([path,[type,file]]) => [path,[type,readFileSync(new URL(file,import.meta.url))]]));
+
+function reply(res, code, payload) {
+  res.writeHead(code, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+  res.end(JSON.stringify(payload));
+}
+function getSession(req, res) {
+  const now = Date.now();
+  for (const [id, session] of sessions) {
+    if (session.expires <= now) {
+      session.ledger.close();
+      sessions.delete(id);
+    }
+  }
+  const id = /(?:^|;\s*)mx_sandbox=([a-f0-9-]{36})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
+  if (sessions.has(id)) return sessions.get(id);
+  if (sessions.size >= 100) return null;
+  const ledger = openLedger();
+  ledger.issueTestCredit(fixture.advertiser, 1000000, randomUUID());
+  const session = {ledger, tasks:[], expires:now + lifetime};
+  const key = randomUUID();
+  sessions.set(key, session);
+  const secure = process.env.RENDER || req.socket.encrypted ? '; Secure' : '';
+  res.setHeader('Set-Cookie', 'mx_sandbox=' + key + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=3600' + secure);
+  return session;
+}
+
+async function body(req) {
+  let length = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    length += chunk.length;
+    if (length > 16000) throw Error('Запрос слишком большой');
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
+export const server = createServer(async (req,res) => {
+  const path = new URL(req.url,'http://localhost').pathname;
+  res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader('X-Content-Type-Options','nosniff');
+  res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+  if (path === '/healthz') return reply(res,200,{ok:true,service:'murdilimax-ads'});
+  if ((req.method === 'GET' || req.method === 'HEAD') && assets.has(path)) {
+    const [type,data] = assets.get(path);
+    res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'});
+    return res.end(req.method === 'HEAD' ? undefined : data);
+  }
+  if (path !== '/api/sandbox') return reply(res,404,{error:'Страница не найдена'});
+  if (req.method !== 'GET' && req.method !== 'POST') return reply(res,405,{error:'Метод недоступен'});
+  if (req.method === 'POST' && (!req.headers['content-type']?.startsWith('application/json') ||
+      req.headers['sec-fetch-site'] === 'cross-site')) return reply(res,403,{error:'Запрос отклонён'});
+  let input;
+  try { if (req.method === 'POST') input = await body(req); }
+  catch { return reply(res,400,{error:'Некорректный запрос'}); }
+  const session = getSession(req,res);
+  if (!session) return reply(res,503,{error:'Все тестовые сеансы заняты. Повторите позже.'});
+  const {ledger,tasks} = session;
+  try {
+    if (req.method === 'POST') {
+      if (input?.action === 'create') {
+        if (tasks.length >= 30) return reply(res,400,{error:'Лимит кампаний в тестовом сеансе'});
+        const {title,instruction,reward} = input;
+        const {id,cost,fee} = ledger.create({advertiser:fixture.advertiser,title,instruction,reward,slots:1});
+        tasks.unshift({id,title,instruction,reward,cost,fee,state:'open'});
+      } else {
+        const task = tasks.find(item => item.id === input?.id);
+        if (!task) return reply(res,404,{error:'Задание не найдено'});
+        if (input.action === 'reserve') {
+          task.deadline = ledger.reserve(task.id,fixture.worker);
+          task.state = 'reserved';
+        } else if (input.action === 'submit') {
+          ledger.submit(task.id,fixture.worker,input.evidence);
+          task.evidence = input.evidence;
+          task.state = 'submitted';
+        } else if (input.action === 'approve' || input.action === 'reject') {
+          ledger.review(task.id,fixture.advertiser,fixture.worker,input.action === 'approve');
+          task.state = input.action === 'approve' ? 'approved' : 'rejected';
+        } else return reply(res,400,{error:'Действие недоступно'});
+      }
+    }
+    return reply(res,200,{tasks,advertising:ledger.balances(fixture.advertiser).advertising,earnings:ledger.balances(fixture.worker).earnings});
+  } catch (error) {
+    const messages = {
+      'Insufficient funds or account limit':'Недостаточно тестовых средств.',
+      'Invalid amount':'Укажите корректную сумму.',
+      'Invalid campaign text':'Проверьте название и инструкцию.',
+      'Invalid report':'Добавьте отчёт.',
+      'No available slots':'Задание уже зарезервировано.',
+      'No report awaiting review':'Этот отчёт уже обработан.',
+      'Reservation expired or report already submitted':'Резерв истёк или отчёт уже отправлен.'
+    };
+    return reply(res,400,{error:messages[error.message] || 'Операцию выполнить не удалось.'});
+  }
+});
+server.listen(port,'0.0.0.0');
