@@ -21,6 +21,7 @@ function render() {
   $('create').querySelector('button').disabled=busy || !data;
   $('balance-label').textContent=buyer?'Рекламный баланс':'Начислено исполнителю';
   $('list-title').textContent=buyer?'Мои кампании':'Задания';
+  $('list-note').textContent=buyer?'Создавайте задания и проверяйте отчёты.':'Выберите задание и отправьте отчёт на проверку.';
   document.querySelectorAll('.switch button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.mode===mode)));
   if (!data) return;
   $('balance').textContent=money(buyer?data.advertising:data.earnings);
@@ -32,10 +33,14 @@ function render() {
     return (!filter||state===filter) && (task.title+' '+task.instruction).toLocaleLowerCase('ru').includes(search);
   });
   if ($('sort').value==='reward') tasks.sort((a,b)=>b.reward-a.reward);
-  $('task-count').textContent=tasks.length+' / '+data.tasks.length;
+  $('task-count').textContent=tasks.length+' из '+data.tasks.length;
   if (!tasks.length) {
     const empty=node('div','');
     empty.className='empty';
+    const mark=node('span','≡');
+    mark.className='empty-mark';
+    mark.setAttribute('aria-hidden','true');
+    empty.append(mark);
     empty.append(node('h2',data.tasks.length?'По вашему запросу ничего не найдено':'Заданий пока нет'));
     if (!data.tasks.length) empty.append(node('p','Создайте тестовое задание, чтобы пройти путь от публикации до проверки отчёта.'));
     if (data.tasks.length) empty.append(button('Сбросить фильтры',()=>{$('search').value=$('filter').value='';render();}));
@@ -49,7 +54,9 @@ function render() {
     const title=node('div','');
     title.className='task-title';
     title.append(node('strong',task.title),node('b',money(task.reward)));
-    row.append(title,node('p',task.instruction),node('small',expired?'Резерв истёк':states[task.state]));
+    const badge=node('small',expired?'Резерв истёк':states[task.state]);
+    badge.dataset.state=expired?'rejected':task.state;
+    row.append(title,node('p',task.instruction),badge);
     const actions=node('div','');
     actions.className='task-actions';
     if (buyer && task.evidence) row.append(node('p','Отчёт: '+task.evidence));
