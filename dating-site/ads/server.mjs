@@ -109,13 +109,15 @@ export const server = createServer(async (req,res) => {
     if (!handleMarket) return reply(res,503,{error:'Постоянные кабинеты пока недоступны.'});
     if (!['GET','POST'].includes(req.method)) return reply(res,405,{error:'Метод недоступен'});
     if (req.method === 'POST' && (!req.headers['content-type']?.startsWith('application/json') ||
-      req.headers['sec-fetch-site'] === 'cross-site')) return reply(res,403,{error:'Запрос отклонён'});
+      ['cross-site','same-site'].includes(req.headers['sec-fetch-site']) ||
+      (req.headers.origin && !['https://'+req.headers.host,'http://'+req.headers.host].includes(req.headers.origin)))) return reply(res,403,{error:'Запрос отклонён'});
     let input;
     try { if (req.method === 'POST') input=await body(req); }
     catch { return reply(res,400,{error:'Некорректный запрос'}); }
     try {
       const route=path.slice('/api/account/'.length);
-      if (process.env.RENDER && route==='market') return reply(res,404,{error:'Раздел заданий недоступен.'});
+      // Marketplace is a test-only environment; no deposits or withdrawals.
+      if (route==='placement' && req.method==='POST' && input?.action!=='check') return reply(res,403,{error:'Новые платные объявления отключены.'});
       const {cookie,...payload}=await handleMarket({
         method:req.method,route,input,cookies:req.headers.cookie
       });
