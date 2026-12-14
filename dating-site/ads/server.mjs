@@ -3,6 +3,15 @@ import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {openLedger} from './ledger.mjs';
 import {categories} from './categories.mjs';
+import {marketApi} from './market-api.mjs';
+
+let handleMarket;
+if (process.env.MX_MARKET_DATABASE_URL) {
+  const {default:pg} = await import('pg');
+  const pool = new pg.Pool({connectionString:process.env.MX_MARKET_DATABASE_URL,max:4,connectionTimeoutMillis:10000});
+  pool.on('error',error=>console.error('Market connection:',error.code||error.name));
+  handleMarket = marketApi(pool,{secure:Boolean(process.env.RENDER)});
+}
 
 const port = Number(process.env.PORT || 4178);
 const sessions = new Map();
@@ -61,6 +70,25 @@ export const server = createServer(async (req,res) => {
     const [type,data] = assets.get(path);
     res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'});
     return res.end(req.method === 'HEAD' ? undefined : data);
+  }
+  if (path.startsWith('/api/account/')) {
+    if (!handleMarket) return reply(res,503,{error:'Постоянные кабинеты пока недоступны.'});
+    if (!['GET','POST'].includes(req.method)) return reply(res,405,{error:'Метод недоступен'});
+    if (req.method === 'POST' && (!req.headers['content-type']?.startsWith('application/json') ||
+      req.headers['sec-fetch-site'] === 'cross-site')) return reply(res,403,{error:'Запрос отклонён'});
+    let input;
+    try { if (req.method === 'POST') input=await body(req); }
+    catch { return reply(res,400,{error:'Некорректный запрос'}); }
+    try {
+      const {cookie,...payload}=await handleMarket({
+        method:req.method,route:path.slice('/api/account/'.length),input,cookies:req.headers.cookie
+      });
+      if (cookie) res.setHeader('Set-Cookie',cookie);
+      return reply(res,200,payload);
+    } catch (error) {
+      if (!error.status) console.error('Market request:',error.code||error.name);
+      return reply(res,error.status||503,{error:error.status?error.message:'Сервис временно недоступен.'});
+    }
   }
   if (path !== '/api/sandbox') return reply(res,404,{error:'Страница не найдена'});
   if (req.method !== 'GET' && req.method !== 'POST') return reply(res,405,{error:'Метод недоступен'});

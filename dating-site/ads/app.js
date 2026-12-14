@@ -3,10 +3,11 @@ const $ = id => document.getElementById(id);
 let mode = 'worker';
 let view = 'all';
 let category = '';
+let account = null;
 let data;
 let busy = false;
 const money = v => new Intl.NumberFormat('ru-LV',{style:'currency',currency:'EUR',maximumFractionDigits:4}).format(v / 10000);
-const states = {open:'Доступно',reserved:'В работе',submitted:'На проверке',approved:'Одобрено',rejected:'Отклонено',cancelled:'Отменено'};
+const states = {open:'Доступно',occupied:'Занято',reserved:'В работе',revision:'На доработке',submitted:'На проверке',approved:'Одобрено',rejected:'Отклонено',cancelled:'Отменено',completed:'Завершено'};
 function node(tag,text) {
   const el=document.createElement(tag);
   el.textContent=text;
@@ -34,7 +35,9 @@ function render() {
   const search=$('search').value.trim().toLocaleLowerCase('ru');
   const filter=$('filter').value;
   const tasks=data.tasks.filter(task=>{
-    const state=task.state==='reserved' && task.deadline<=Date.now()?'open':task.state;
+    if (account && (buyer ? !task.mine : task.mine)) return false;
+    const active=['reserved','revision'].includes(task.state);
+    const state=active && new Date(task.deadline).getTime()<=Date.now()?'open':task.state==='revision'?'reserved':task.state;
     const inView=view==='all'||view===state||(view==='history'&&['approved','rejected','cancelled'].includes(state));
     return inView && (!category||task.category===category) && (!filter||state===filter) &&
       (task.title+' '+task.instruction).toLocaleLowerCase('ru').includes(search);
@@ -57,7 +60,8 @@ function render() {
   for (const task of tasks) {
     const row=node('article','');
     row.className='task';
-    const expired=task.state==='reserved' && task.deadline<=Date.now();
+    const active=['reserved','revision'].includes(task.state);
+    const expired=active && new Date(task.deadline).getTime()<=Date.now();
     const title=node('div','');
     title.className='task-title';
     title.append(node('strong',task.title),node('b',money(task.reward)));
@@ -70,7 +74,7 @@ function render() {
     if (task.reviewNote) row.append(node('p','Комментарий к проверке: '+task.reviewNote));
     const actions=node('div','');
     actions.className='task-actions';
-    if (buyer && (task.state==='open'||expired||task.state==='rejected')) {
+    if (!account && buyer && (task.state==='open'||expired||task.state==='rejected')) {
       actions.append(button('Отменить и вернуть резерв',()=>update({action:'cancel',id:task.id})));
     }
     if (buyer && task.evidence) row.append(node('p','Отчёт: '+task.evidence));
@@ -87,14 +91,14 @@ function render() {
           field.reportValidity();
           return;
         }
-        update({action,id:task.id,note:field.value});
+        update({action,id:task.id,reportId:task.reportId,note:field.value});
       };
       field.oninput=()=>field.setCustomValidity('');
-      actions.append(button('Одобрить',()=>update({action:'approve',id:task.id})),
+      actions.append(button('Одобрить',()=>update({action:'approve',id:task.id,reportId:task.reportId})),
         button('На доработку',()=>decide('revise')),button('Отклонить',()=>decide('reject')));
     }
     if (!buyer && (task.state==='open'||expired)) actions.append(button('Взять задание',()=>update({action:'reserve',id:task.id})));
-    if (!buyer && task.state==='reserved'&&!expired) {
+    if (!buyer && active&&!expired) {
       const form=node('form',''),label=node('label','Отчёт'),field=node('textarea',''),submit=node('button','Отправить отчёт');
       field.required=true;
       field.maxLength=3000;
@@ -113,7 +117,7 @@ async function update(payload) {
   $('create').querySelector('button').disabled=true;
   $('status').textContent='Загрузка…';
   try {
-    const response=await fetch('/api/sandbox',payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:undefined);
+    const response=await fetch(account?'/api/account/market':'/api/sandbox',payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:undefined);
     const result=await response.json();
     if (!response.ok) throw Error(result.error);
     data=result;
@@ -157,4 +161,56 @@ form.onsubmit=async e=>{
 document.querySelectorAll('[data-mode]').forEach(el=>el.addEventListener('click',()=>{mode=el.dataset.mode;render();}));
 estimate();
 render();
-void update();
+const auth=$('auth');
+function showAccount(value) {
+  account=value;
+  data=undefined;
+  $('tasks').replaceChildren();
+  $('balance').textContent='—';
+  $('signin').hidden=Boolean(value);
+  $('signed-in').hidden=!value;
+  $('account-name').textContent=value?.displayName||'';
+  $('session-note').textContent=value?
+    'Задания и тестовый баланс сохраняются в аккаунте. Пополнения и выплаты отключены.':
+    'Задания и баланс доступны в этом браузере до часа или до перезапуска сервера. Пополнения и выплаты отключены.';
+  render();
+}
+auth.elements.action.onchange=()=>{
+  const registering=auth.elements.action.value==='register';
+  $('display-name').hidden=!registering;
+  auth.elements.displayName.required=registering;
+  auth.elements.password.autocomplete=registering?'new-password':'current-password';
+  auth.querySelector('button').textContent=registering?'Создать аккаунт':'Войти';
+};
+async function authRequest(route,payload) {
+  const response=await fetch('/api/account/'+route,payload?{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+  }:undefined);
+  const result=await response.json();
+  if (!response.ok) throw Error(result.error);
+  return result.account;
+}
+auth.onsubmit=async e=>{
+  e.preventDefault();
+  const submit=auth.querySelector('button');
+  submit.disabled=true;
+  $('auth-status').textContent='Подключение…';
+  try {
+    const {action,...values}=Object.fromEntries(new FormData(auth));
+    showAccount(await authRequest(action,values));
+    auth.elements.password.value='';
+    $('auth-status').textContent='';
+    await update();
+  } catch(error) {$('auth-status').textContent=error.message;}
+  finally {submit.disabled=false;}
+};
+$('logout').onclick=async()=>{
+  try {
+    showAccount(await authRequest('logout',{}));
+    await update();
+  } catch(error) {$('auth-status').textContent=error.message;}
+};
+void authRequest('session').then(value=>{
+  $('account-access').hidden=false;
+  showAccount(value);
+}).catch(()=>{}).finally(()=>update());

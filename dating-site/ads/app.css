@@ -119,6 +119,10 @@ input,select,textarea { border-radius: 6px; border-color: #c4d2e5; }
 .views button { border: 0; border-bottom: 3px solid transparent; background: none; padding: 7px 3px; color: var(--muted); }
 .views button[aria-pressed=true] { border-color: #244eaa; color: #233d70; font-weight: 700; }
 .task-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: .83rem; }
+.account-access { padding: 14px; border-bottom: 1px solid var(--line); }
+.account-access summary { cursor: pointer; font-weight: 650; }
+.account-access p { font-size: .85rem; color: var(--muted); }
+.account-access:not([hidden]) + .wallet { border-radius: 0; }
 @media(max-width:1020px) {
   .category-list { flex-basis: 100%; display: flex; overflow: auto; }
   .category-list button { width: auto; flex: 0 0 auto; }
