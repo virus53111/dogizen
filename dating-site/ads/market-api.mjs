@@ -65,7 +65,8 @@ export function marketApi(pool,{secure = true, payments} = {}) {
             FROM mx.accounts WHERE email=$1`,[email]);
           const [salt,saved] = result.rows[0]?.password_hash.split(':') || [dummySalt,'0'.repeat(128)];
           const actual = await scrypt(password,salt,64);
-          if (!timingSafeEqual(actual,Buffer.from(saved,'hex')) || !result.rows[0])
+          const stored = Buffer.from(saved,'hex');
+          if (stored.length !== actual.length || !timingSafeEqual(actual,stored) || !result.rows[0])
             throw failure(401,'Проверьте адрес и пароль.');
           const {password_hash,...record} = result.rows[0];
           account = record;
@@ -105,16 +106,8 @@ export function marketApi(pool,{secure = true, payments} = {}) {
         if (paid) await pool.query('UPDATE mx.placements SET paid_at=now() WHERE id=$1 AND paid_at IS NULL',[row.id]);
         return {paid};
       }
-      const {title,description}=input||{};
-      if (typeof title!=='string'||typeof description!=='string'||!title.trim()||!description.trim()||
-          title.length>120||description.length>500) throw failure(400,'Укажите название и текст объявления.');
-      const recent=await pool.query("SELECT count(*)::int AS total FROM mx.placements WHERE owner_id=$1 AND created_at>now()-interval '30 minutes'",[account.id]);
-      if (recent.rows[0].total>=5) throw failure(429,'Слишком много счетов. Повторите позже.');
-      const row=(await pool.query(`INSERT INTO mx.placements(owner_id,title,description,cents)
-        VALUES($1,$2,$3,500) RETURNING id,cents`,[account.id,title.trim(),description.trim()])).rows[0];
-      const invoice=await payments.createInvoice({reference:row.id,cents:row.cents});
-      await pool.query('UPDATE mx.placements SET invoice_id=$1,checkout_url=$2 WHERE id=$3',[invoice.id,invoice.url,row.id]);
-      return {id:row.id,checkoutUrl:invoice.url};
+      // Preserve historical invoices and payment verification, but block all new purchases.
+      throw failure(403,'Новые платные объявления отключены.');
     }
     if (method === 'GET' && route === 'market') {
       const {rows} = await pool.query(`
@@ -160,7 +153,7 @@ export function marketApi(pool,{secure = true, payments} = {}) {
           await pool.query('SELECT mx.submit($1,$2,$3)',[id,account.id,evidence]);
         } else {
           const decision = {approve:'approved',reject:'rejected',revise:'revision'}[action];
-          if (!decision || !uuid.test(reportId || '') || (note != null && typeof note !== 'string') || note?.length>2000)
+          if (!decision || !uuid.test(reportId || '') || (note != null && typeof note !== 'string') || note?.length>2000 || (action!=='approve' && !note?.trim()))
             throw failure(400,'Проверьте данные отчёта.');
           await pool.query('SELECT mx.review($1,$2,$3,$4,$5)',[id,account.id,reportId,decision,note ?? null]);
         }
