@@ -23,14 +23,25 @@ function render() {
   const buyer=mode==='buyer';
   $('create').hidden=!buyer;
   $('create').querySelector('button').disabled=busy || !data;
-  $('balance-label').textContent=buyer?'Рекламный баланс':'Начислено исполнителю';
   $('list-title').textContent=buyer?'Мои кампании':'Задания';
   $('list-note').textContent=buyer?'Создавайте задания и проверяйте отчёты.':'Выберите задание и отправьте отчёт на проверку.';
   document.querySelectorAll('.switch button').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.mode===mode)));
   document.querySelectorAll('[data-category]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.category===category)));
   document.querySelectorAll('[data-view]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.view===view)));
   if (!data) return;
-  $('balance').textContent=money(buyer?data.advertising:data.earnings);
+  $('earnings-balance').textContent=money(data.earnings);
+  $('advertising-balance').textContent=money(data.advertising);
+  $('operations').hidden=!account;
+  const labels={signup:'Стартовый тестовый баланс',reserve:'Резерв кампании',reward:'Оплата задания',cancel:'Возврат резерва'};
+  $('operation-list').replaceChildren(...(data.history||[]).map(entry=>{
+    const item=node('li','');
+    const name=labels[entry.id.split(':')[0]]||'Операция';
+    const date=new Date(entry.createdAt).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
+    item.append(node('strong',(entry.direction==='credit'?'+':'−')+money(entry.amount)),
+      node('span',name),node('small',date));
+    return item;
+  }));
+  if (account && !data.history?.length) $('operation-list').append(node('li','Операций пока нет.'));
   $('tasks').replaceChildren();
   const search=$('search').value.trim().toLocaleLowerCase('ru');
   const filter=$('filter').value;
@@ -166,7 +177,8 @@ function showAccount(value) {
   account=value;
   data=undefined;
   $('tasks').replaceChildren();
-  $('balance').textContent='—';
+  $('earnings-balance').textContent=$('advertising-balance').textContent='—';
+  $('operations').hidden=true;
   $('signin').hidden=Boolean(value);
   $('signed-in').hidden=!value;
   $('account-name').textContent=value?.displayName||'';

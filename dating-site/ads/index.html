@@ -52,7 +52,9 @@
           <div id="signed-in" hidden><p id="account-name"></p><button id="logout" type="button" class="primary">Выйти</button></div>
           <p id="auth-status" role="status"></p>
         </div>
-        <div class="wallet"><p id="balance-label">Начислено исполнителю</p><output id="balance">—</output><span>Тестовый баланс</span></div>
+        <div class="wallet"><p>Мой баланс</p><output id="earnings-balance">—</output><span>Тестовые EUR</span></div>
+        <div class="wallet advertising-wallet"><p>Рекламный баланс</p><output id="advertising-balance">—</output><span>Тестовые EUR</span></div>
+        <details class="session" id="operations" hidden><summary>История операций</summary><ul id="operation-list"></ul></details>
         <details class="session"><summary>Как работает тестовый сеанс</summary><p id="session-note">Задания и баланс доступны в этом браузере до часа или до перезапуска сервера. Пополнения и выплаты отключены.</p></details>
         <form id="create" hidden>
           <h2>Новая кампания</h2>

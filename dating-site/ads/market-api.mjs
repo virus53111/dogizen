@@ -102,7 +102,13 @@ export function marketApi(pool,{secure = true} = {}) {
         ORDER BY c.created_at DESC LIMIT 100`,[account.id]);
       const balances = (await pool.query('SELECT mx.balance($1)::int AS advertising,mx.balance($2)::int AS earnings',
         ['buyer:'+account.id,'worker:'+account.id])).rows[0];
-      return {account,tasks:rows,...balances};
+      const history = (await pool.query(`
+        SELECT id, amount::int, created_at AS "createdAt",
+          CASE WHEN credit IN ($1,$2) THEN 'credit' ELSE 'debit' END AS direction,
+          CASE WHEN $2 IN (debit,credit) THEN 'earnings' ELSE 'advertising' END AS wallet
+        FROM mx.transfers WHERE debit IN ($1,$2) OR credit IN ($1,$2)
+        ORDER BY created_at DESC,id DESC LIMIT 50`,['buyer:'+account.id,'worker:'+account.id])).rows;
+      return {account,tasks:rows,history,...balances};
     }
     if (method !== 'POST' || route !== 'market') throw failure(404,'Действие недоступно.');
     try {

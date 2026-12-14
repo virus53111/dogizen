@@ -123,6 +123,10 @@ input,select,textarea { border-radius: 6px; border-color: #c4d2e5; }
 .account-access summary { cursor: pointer; font-weight: 650; }
 .account-access p { font-size: .85rem; color: var(--muted); }
 .account-access:not([hidden]) + .wallet { border-radius: 0; }
+.advertising-wallet { border-radius: 0; background: #e6edff; color: #233d70; border-color: #d3ddf5; }
+#operation-list { margin: 8px 0 0; padding: 0; list-style: none; max-height: 270px; overflow: auto; }
+#operation-list li { display: grid; padding: 7px 0; border-top: 1px solid var(--line); }
+#operation-list strong { color: var(--ink); }
 @media(max-width:1020px) {
   .category-list { flex-basis: 100%; display: flex; overflow: auto; }
   .category-list button { width: auto; flex: 0 0 auto; }
