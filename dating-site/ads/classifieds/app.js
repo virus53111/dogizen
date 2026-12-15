@@ -83,6 +83,10 @@ document.querySelectorAll('[data-category]').forEach(tile=>tile.onclick=()=>{
   void load();
   $('catalog').scrollIntoView();
 });
+document.querySelectorAll('[data-city]').forEach(button=>button.onclick=()=>{
+  $('search').elements.city.value=button.dataset.city;
+  $('search').requestSubmit();
+});
 function updateAccount(value) {
   account=value;
   $('account').textContent=value?'Выйти':'Войти';
@@ -169,3 +173,4 @@ void request('/api/account/session').then(result=>{
   $('google-entry').hidden=!result.googleAvailable;
 }).catch(()=>{});
 void load(new URLSearchParams(location.search).get('id'));
+
