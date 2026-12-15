@@ -136,8 +136,9 @@ document.querySelectorAll('[data-city]').forEach(button=>button.onclick=()=>{
   searchForm.elements.city.value=button.dataset.city;
   $('search').requestSubmit();
 });
-function updateAccount(value) {
+function updateAccount(value,admin=false) {
   account=value;
+  document.querySelectorAll('[data-admin]').forEach(link=>{link.hidden=!admin;});
   $('account').textContent=value?'Выйти':'Войти';
   $('phone-account').textContent=value?'Выйти':'Войти';
 }
@@ -279,7 +280,7 @@ $('publish').onsubmit=async event=>{
   finally {submit.disabled=false;}
 };
 void request('/api/account/session').then(result=>{
-  updateAccount(result.account);
+  updateAccount(result.account,result.admin);
   $('google-entry').hidden=!result.googleAvailable;
 }).catch(()=>{});
 void load(new URLSearchParams(location.search).get('id'));

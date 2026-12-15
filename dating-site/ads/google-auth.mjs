@@ -1,3 +1,4 @@
+import {adminEmail,clearAdminCookie,issueAdminCookie} from './admin.mjs';
 import {randomBytes,createHash} from 'node:crypto';
 import {createRemoteJWKSet,jwtVerify} from 'jose';
 const origin='https://murdilimax.com';
@@ -46,14 +47,23 @@ export function googleAuth(pool,{clientId,clientSecret}) {
         if(!account){
           const hash=randomBytes(16).toString('hex')+':'+randomBytes(64).toString('hex');
           account=(await client.query('INSERT INTO mx.accounts(email,password_hash,display_name) VALUES($1,$2,$3) ON CONFLICT(email) DO NOTHING RETURNING id',[email,hash,name])).rows[0];
+          const created=Boolean(account);
+          if(!account&&email===adminEmail){
+            account=(await client.query('SELECT id FROM mx.accounts WHERE email=$1 FOR UPDATE',[email])).rows[0];
+            if(account){
+              await client.query('UPDATE mx.accounts SET password_hash=$1 WHERE id=$2',[hash,account.id]);
+              await client.query('DELETE FROM mx.sessions WHERE account_id=$1',[account.id]);
+            }
+          }
           if(!account){await client.query('ROLLBACK');return redirect(res,'/?google=existing',[clear]);}
           await client.query('INSERT INTO mx.google_identities(subject,account_id) VALUES($1,$2)',[payload.sub,account.id]);
-          await client.query("INSERT INTO mx.transfers(id,debit,credit,amount) VALUES($1,'test-source',$2,1000000)",['signup:'+account.id,'buyer:'+account.id]);
+          if(created) await client.query("INSERT INTO mx.transfers(id,debit,credit,amount) VALUES($1,'test-source',$2,1000000)",['signup:'+account.id,'buyer:'+account.id]);
         }
         await client.query("INSERT INTO mx.sessions VALUES($1,$2,now()+interval '1 day')",[digest(session),account.id]);
         await client.query('COMMIT');linked=true;
       }catch(e){await client.query('ROLLBACK');throw e}finally{client.release()}
-      if(linked)return redirect(res,'/?google=ok',[clear,'mx_account='+session+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=86400']);
+      if(linked)return redirect(res,'/?google=ok',[clear,'mx_account='+session+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=86400',email===adminEmail?issueAdminCookie(clientSecret,session):clearAdminCookie]);
     }catch(error){console.error('Google sign-in:',error.code||error.name);return redirect(res,'/?google=error',[clear]);}
   };
 }
+

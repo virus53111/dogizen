@@ -1,3 +1,4 @@
+import {adminEmail,clearAdminCookie,hasAdminProof,serveAdmin} from './admin.mjs';
 import {serveBoard} from './classifieds/api.mjs';
 import {createServer} from 'node:http';
 import {randomUUID} from 'node:crypto';
@@ -75,6 +76,11 @@ export const server = createServer(async (req,res) => {
   res.setHeader('Content-Security-Policy',"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options','DENY');
+  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
+  if (process.env.RENDER) res.setHeader('Strict-Transport-Security','max-age=31536000');
+  if (['/admin','/admin/','/admin/app.js','/api/admin/overview'].includes(path))
+    return serveAdmin(req,res,{pool,handleMarket,secret:process.env.MX_GOOGLE_CLIENT_SECRET,reply,path});
   if (['/api/google/start','/api/google/callback'].includes(path) && req.method==='GET') {
     if (!google) return reply(res,503,{error:'Google OAuth не настроен.'});
     return google(req,res,path);
@@ -125,13 +131,18 @@ export const server = createServer(async (req,res) => {
     catch { return reply(res,400,{error:'Некорректный запрос'}); }
     try {
       const route=path.slice('/api/account/'.length);
+      if (req.method==='POST' && ['login','register'].includes(route) &&
+          typeof input?.email==='string' && input.email.trim().toLowerCase()===adminEmail)
+        return reply(res,403,{error:'Для этого адреса используйте вход через Google.'});
       // Marketplace is a test-only environment; no deposits or withdrawals.
       if (route==='placement' && req.method==='POST' && input?.action!=='check') return reply(res,403,{error:'Новые платные объявления отключены.'});
       const {cookie,...payload}=await handleMarket({
         method:req.method,route,input,cookies:req.headers.cookie
       });
-      if (cookie) res.setHeader('Set-Cookie',cookie);
-      return reply(res,200,route==='session'?{...payload,googleAvailable:Boolean(google)}:payload);
+      if (cookie) res.setHeader('Set-Cookie',route==='logout'?[cookie,clearAdminCookie]:cookie);
+      const admin=route==='session'&&payload.account?.email?.toLowerCase()===adminEmail&&
+        hasAdminProof(req.headers.cookie,process.env.MX_GOOGLE_CLIENT_SECRET);
+      return reply(res,200,route==='session'?{...payload,admin,googleAvailable:Boolean(google)}:payload);
     } catch (error) {
       if (!error.status) console.error('Market request:',error.code||error.name);
       return reply(res,error.status||503,{error:error.status?error.message:'Сервис временно недоступен.'});
@@ -200,3 +211,4 @@ export const server = createServer(async (req,res) => {
   }
 });
 server.listen(port,'0.0.0.0');
+

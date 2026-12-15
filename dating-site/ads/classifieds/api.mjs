@@ -90,7 +90,9 @@ export async function serveBoard(req,res,{pool,handleMarket,body,reply}) {
       return true;
     }
     if (['publish','archive'].includes(endpoint) && req.method==='POST') {
-      if (req.headers['sec-fetch-site']==='cross-site' || !req.headers['content-type']?.startsWith('application/json')) {
+      if (['cross-site','same-site'].includes(req.headers['sec-fetch-site']) ||
+          !req.headers['content-type']?.startsWith('application/json') ||
+          (req.headers.origin && !['https://'+req.headers.host,'http://'+req.headers.host].includes(req.headers.origin))) {
         reply(res,403,{error:'Запрос отклонён'});return true;
       }
       const {account}=await handleMarket({method:'GET',route:'session',cookies:req.headers.cookie});
