@@ -162,5 +162,8 @@ $('publish').onsubmit=async event=>{
   } catch(error) {$('publish-status').textContent=error.message;}
   finally {submit.disabled=false;}
 };
-void request('/api/account/session').then(result=>updateAccount(result.account)).catch(()=>{});
+void request('/api/account/session').then(result=>{
+  updateAccount(result.account);
+  $('google-entry').hidden=!result.googleAvailable;
+}).catch(()=>{});
 void load(new URLSearchParams(location.search).get('id'));

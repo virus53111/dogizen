@@ -11,11 +11,8 @@
 <body>
 <header class="masthead"><div class="frame masthead-inner"><a class="brand" href="/"><b aria-hidden="true">M</b>MurdiliMax</a><nav aria-label="Главное меню"><a href="#catalog">Каталог</a><button id="account" type="button">Войти</button><button type="button" class="accent" data-publish>＋ Подать объявление</button></nav></div></header>
 <main class="frame">
-  <section class="hero">
-    <div><p class="region">Латвия · Литва · Эстония</p><h1>Хорошие вещи<br><em>есть рядом.</em></h1><p>Находите интересные вещи и размещайте свои объявления бесплатно.</p><a href="#catalog">Смотреть объявления <span aria-hidden="true">↘</span></a></div>
-    <img src="/board/hero.webp" alt="Велосипед, кресло и камера в солнечной квартире" width="1000" height="667" fetchpriority="high">
-  </section>
-  <section class="find" aria-label="Поиск объявлений">
+  <section class="find" aria-labelledby="market-title">
+    <div class="market-title"><h1 id="market-title">Объявления рядом</h1><p>Латвия · Литва · Эстония</p></div>
     <form id="search" class="search">
       <label>Что ищете?<input name="q" type="search" placeholder="Например, велосипед" maxlength="120"></label>
       <label>Город<input name="city" placeholder="Например, Рига" maxlength="80"></label>
@@ -24,7 +21,7 @@
     </form>
   </section>
   <section class="visual-categories" aria-labelledby="visual-title">
-    <div class="section-title"><h2 id="visual-title">Что ищете?</h2><a href="#catalog">Все категории ↗</a></div>
+    <div class="section-title"><h2 id="visual-title">Популярные категории</h2><a href="#catalog">Все категории ↗</a></div>
     <div class="visual-grid">
       <button class="visual-tile tile-car" type="button" data-category="vehicles"><span>Транспорт</span><b aria-hidden="true">↗</b></button>
       <button class="visual-tile tile-tech" type="button" data-category="electronics"><span>Электроника</span><b aria-hidden="true">↗</b></button>
@@ -48,6 +45,7 @@
     <label>Пароль<input type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
     <p id="auth-status" role="status"></p>
     <button class="accent" id="auth-submit">Войти</button><button id="auth-mode" type="button">Создать аккаунт</button><button type="button" data-close>Закрыть</button>
+    <a class="google-entry" id="google-entry" href="/api/google/start" hidden>Продолжить с Google</a>
   </form>
 </dialog>
 <dialog id="publish-dialog">
