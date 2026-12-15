@@ -74,3 +74,22 @@ body{background:#fff}
   .phone-nav a,.phone-nav button{display:grid;place-items:center;min-height:44px;text-decoration:none;border:0;font-size:13px;font-weight:700}
   .phone-nav [data-publish]{background:#e1f6ff;color:#00669c}
 }
+
+.visual-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.visual-tile{height:104px}
+.tile-extra i{position:absolute;right:13px;bottom:1px;font-style:normal;font-size:51px;line-height:1.1}
+.tile-jobs{background:#e8e7fd}
+.tile-sport{background:#def1f9}
+.tile-free{background:#fff1cf}
+.empty-publish{margin-block:4px 12px}
+@media(min-width:901px){
+  .visual-grid{grid-template-columns:repeat(10,minmax(0,1fr))}
+  .visual-tile{grid-column:span 2}
+  .visual-tile:nth-child(n+6){grid-column:span 2}
+  .visual-tile:nth-child(6),.visual-tile:last-child{grid-column:span 3}
+}
+@media(max-width:900px){.visual-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){
+  .visual-tile{height:70px}
+  .tile-extra i{font-size:35px}
+}

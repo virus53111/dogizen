@@ -60,6 +60,7 @@ async function load(id) {
   const params=new URLSearchParams(new FormData($('search')));
   if (category) params.set('category',category);
   if (id) params.set('id',id);
+  $('empty-publish').hidden=true;
   $('catalog-status').textContent='Загружаем объявления…';
   try {
     const result=await request('/board/api/catalog?'+params);
@@ -71,6 +72,7 @@ async function load(id) {
     $('catalog-status').textContent=result.items.length?'':constrained?
       'По этим условиям ничего не найдено. Попробуйте изменить поиск.':
       id?'Объявление недоступно.':'Объявлений пока нет. Можно бесплатно подать первое.';
+    $('empty-publish').hidden=Boolean(result.items.length||constrained||id);
     if (id&&result.items.length) showListing(result.items[0]);
   } catch(error) {
     if (generation===fetchNumber) $('catalog-status').textContent=error.message;
@@ -173,4 +175,6 @@ void request('/api/account/session').then(result=>{
   $('google-entry').hidden=!result.googleAvailable;
 }).catch(()=>{});
 void load(new URLSearchParams(location.search).get('id'));
+
+
 

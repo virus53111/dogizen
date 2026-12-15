@@ -12,7 +12,7 @@
 <header class="masthead"><div class="frame masthead-inner"><a class="brand" href="/">MurdiliMax<b aria-hidden="true">/</b></a><nav aria-label="Главное меню"><a href="#catalog">Каталог</a><button id="account" type="button">Войти</button><button type="button" class="accent" data-publish>Подать объявление</button></nav></div></header>
 <main class="frame">
   <section class="find" aria-label="Поиск объявлений">
-    <a class="category-shortcut" href="#visual-title">▦  Все категории</a><form id="search" class="search">
+    <a class="category-shortcut" href="#categories">▦  Все категории</a><form id="search" class="search">
       <label>Что ищете?<input name="q" type="search" placeholder="Например, велосипед" maxlength="120"></label>
       <label>Город<input name="city" placeholder="Например, Рига" maxlength="80"></label>
       <label>Цена до, €<input name="max" type="number" min="0" max="9999999" step="1"></label>
@@ -28,13 +28,16 @@
       <button class="visual-tile tile-fashion" type="button" data-category="fashion"><img src="/board/editorial-fashion.webp" alt="" loading="lazy"><span>Одежда</span><b aria-hidden="true">↗</b></button>
       <button class="visual-tile tile-services" type="button" data-category="services"><img src="/board/editorial-services.webp" alt="" loading="lazy"><span>Услуги</span><b aria-hidden="true">↗</b></button>
       <button class="visual-tile tile-car" type="button" data-category="vehicles"><img src="/board/editorial-vehicles.webp" alt="" loading="lazy"><span>Транспорт</span><b aria-hidden="true">↗</b></button>
+      <button class="visual-tile tile-extra tile-jobs" type="button" data-category="jobs"><span>Работа</span><i aria-hidden="true">💼</i></button>
+      <button class="visual-tile tile-extra tile-sport" type="button" data-category="sport"><span>Спорт и отдых</span><i aria-hidden="true">🚲</i></button>
+      <button class="visual-tile tile-extra tile-free" type="button" data-category="free"><span>Бесплатно отдам</span><i aria-hidden="true">🎁</i></button>
     </div>
   </section>
   <div class="market-columns"><section id="catalog">
     <div class="section-title"><h2>Свежие объявления</h2></div>
     <div class="categories" id="categories" aria-label="Категории"></div>
     <p id="catalog-status" role="status">Загружаем объявления…</p>
-    <div class="listings" id="listings"></div>
+    <button class="accent empty-publish" id="empty-publish" type="button" data-publish hidden>Подать первое объявление</button><div class="listings" id="listings"></div>
   </section>
     <aside class="market-sidebar" aria-labelledby="seller-title"><h2 id="seller-title">Для продавцов</h2><p>Разместите объявление с фотографиями бесплатно.</p><button class="accent" type="button" data-publish>Подать объявление</button><h2>Объявления по городам</h2><ul><li><button type="button" data-city="Рига">Рига</button></li><li><button type="button" data-city="Вильнюс">Вильнюс</button></li><li><button type="button" data-city="Таллин">Таллин</button></li></ul></aside></div>
 </main>
@@ -69,4 +72,6 @@
 <script type="module" src="/board/app.js"></script>
 </body>
 </html>
+
+
 
