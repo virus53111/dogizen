@@ -9,20 +9,31 @@
 <title>MurdiliMax — бесплатные объявления Балтии</title>
 </head>
 <body>
-<header class="frame"><a class="brand" href="/"><b aria-hidden="true">M</b>MurdiliMax</a><nav><button id="account" type="button">Войти</button><button type="button" class="accent" data-publish>＋ Подать объявление</button></nav></header>
+<header class="masthead"><div class="frame masthead-inner"><a class="brand" href="/"><b aria-hidden="true">M</b>MurdiliMax</a><nav aria-label="Главное меню"><a href="#catalog">Каталог</a><button id="account" type="button">Войти</button><button type="button" class="accent" data-publish>＋ Подать объявление</button></nav></div></header>
 <main class="frame">
   <section class="hero">
-    <div><p class="region">Латвия · Литва · Эстония</p><h1>Хорошие вещи<br>есть рядом.</h1><p>Покупайте, продавайте и отдавайте бесплатно.</p><a href="#catalog">Перейти к объявлениям ↓</a></div>
+    <div><p class="region">Латвия · Литва · Эстония</p><h1>Хорошие вещи<br><em>есть рядом.</em></h1><p>Находите интересные вещи и размещайте свои объявления бесплатно.</p><a href="#catalog">Смотреть объявления <span aria-hidden="true">↘</span></a></div>
     <img src="/board/hero.webp" alt="Велосипед, кресло и камера в солнечной квартире" width="1000" height="667" fetchpriority="high">
   </section>
-  <section id="catalog">
-    <h2>Объявления</h2>
+  <section class="find" aria-label="Поиск объявлений">
     <form id="search" class="search">
       <label>Что ищете?<input name="q" type="search" placeholder="Например, велосипед" maxlength="120"></label>
       <label>Город<input name="city" placeholder="Например, Рига" maxlength="80"></label>
       <label>Цена до, €<input name="max" type="number" min="0" max="9999999" step="1"></label>
       <button class="accent">Найти</button>
     </form>
+  </section>
+  <section class="visual-categories" aria-labelledby="visual-title">
+    <div class="section-title"><h2 id="visual-title">Что ищете?</h2><a href="#catalog">Все категории ↗</a></div>
+    <div class="visual-grid">
+      <button class="visual-tile tile-car" type="button" data-category="vehicles"><span>Транспорт</span><b aria-hidden="true">↗</b></button>
+      <button class="visual-tile tile-tech" type="button" data-category="electronics"><span>Электроника</span><b aria-hidden="true">↗</b></button>
+      <button class="visual-tile tile-home" type="button" data-category="home"><span>Дом и сад</span><b aria-hidden="true">↗</b></button>
+      <button class="visual-tile tile-sport" type="button" data-category="sport"><span>Спорт и отдых</span><b aria-hidden="true">↗</b></button>
+    </div>
+  </section>
+  <section id="catalog">
+    <div class="section-title"><h2>Свежие объявления</h2></div>
     <div class="categories" id="categories" aria-label="Категории"></div>
     <p id="catalog-status" role="status">Загружаем объявления…</p>
     <div class="listings" id="listings"></div>

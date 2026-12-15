@@ -76,7 +76,13 @@ async function load(id) {
     if (generation===fetchNumber) $('catalog-status').textContent=error.message;
   }
 }
-$('search').onsubmit=event=>{event.preventDefault();void load();};
+$('search').onsubmit=event=>{event.preventDefault();void load();$('catalog').scrollIntoView();};
+document.querySelectorAll('[data-category]').forEach(tile=>tile.onclick=()=>{
+  category=tile.dataset.category;
+  $('search').reset();
+  void load();
+  $('catalog').scrollIntoView();
+});
 function updateAccount(value) {
   account=value;
   $('account').textContent=value?'Выйти':'Войти';

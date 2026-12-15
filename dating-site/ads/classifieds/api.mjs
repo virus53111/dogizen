@@ -4,7 +4,8 @@ const assets=new Map([
   ['/',['text/html','index.html']],
   ['/board/app.js',['text/javascript','app.js']],
   ['/board/style.css',['text/css','style.css']],
-  ['/board/hero.webp',['image/webp','hero.webp']]
+  ['/board/hero.webp',['image/webp','hero.webp']],
+  ['/board/categories.webp',['image/webp','categories.webp']]
 ]);
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const valid=(value,min,max)=>typeof value==='string' && value.trim().length>=min && value.length<=max;
