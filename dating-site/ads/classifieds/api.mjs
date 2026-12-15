@@ -1,10 +1,15 @@
+import {curatedListings} from './curated.mjs';
 import {readFileSync} from 'node:fs';
 
 import {gunzipSync} from 'node:zlib';
 
 const placesJson=gunzipSync(readFileSync(new URL('places.json.gz',import.meta.url)));
 const places=JSON.parse(placesJson);
-const cityAliases=[['rīga','riga','рига'],['vilnius','вильнюс'],['tallinn','таллин','таллинн']];
+const cityAliases=[
+  ['rīga','riga','рига'],['vilnius','вильнюс'],['tallinn','таллин','таллинн'],
+  ['kaunas','каунас'],['daugavpils','даугавпилс'],['tartu','тарту'],
+  ['liepāja','liepaja','лиепая'],['klaipėda','klaipeda','клайпеда'],['pärnu','parnu','пярну']
+];
 const aliasesFor=name=>cityAliases.find(group=>group.includes(name))||[name];
 const assets=new Map([
   ['/board/places.json',['application/json','places.json']],
@@ -67,7 +72,17 @@ export async function serveBoard(req,res,{pool,handleMarket,body,reply}) {
           AND ($6='' OR l.country=$6) AND ($7::text[] IS NULL OR lower(l.city)=ANY($7::text[]))
         ORDER BY l.created_at DESC,l.id LIMIT 40`,[q,city,category,max,id,country,areaCities,aliasesFor(city.toLowerCase())]);
       const categories=await pool.query('SELECT slug,names FROM classifieds.categories ORDER BY slug');
-      reply(res,200,{items:listings.rows,categories:categories.rows});
+      const cityNames=aliasesFor(city.toLowerCase());
+      const queryWords=q.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      const curated=curatedListings.filter(item=>{
+        const itemCity=item.city.toLowerCase();
+        const text=(item.title+' '+item.description).toLowerCase();
+        return (!id||item.id===id)&&(!country||item.country===country)&&
+          (!areaCities||areaCities.includes(itemCity))&&(!city||cityNames.includes(itemCity))&&
+          (!category||item.category===category)&&(max===null||item.priceCents<=max)&&
+          queryWords.every(word=>text.includes(word));
+      });
+      reply(res,200,{items:[...listings.rows,...curated].slice(0,40),categories:categories.rows});
       return true;
     }
     if (endpoint==='mine' && req.method==='GET') {
@@ -83,6 +98,12 @@ export async function serveBoard(req,res,{pool,handleMarket,body,reply}) {
     }
     const photo=endpoint.match(/^photo\/([^/]+)\/([0-7])$/);
     if (photo && req.method==='GET' && uuid.test(photo[1])) {
+      const curated=curatedListings.find(item=>item.id===photo[1]&&photo[2]==='0');
+      if(curated){
+        const image=readFileSync(new URL('listing-'+curated.category+'.webp',import.meta.url));
+        res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=3600'});
+        res.end(image);return true;
+      }
       const {rows:[row]}=await pool.query(`SELECT p.image FROM classifieds.photos p JOIN classifieds.listings l
         ON l.id=p.listing_id WHERE p.listing_id=$1 AND p.position=$2 AND l.status='active'`,photo.slice(1));
       if (!row) reply(res,404,{error:'Фото не найдено'});
