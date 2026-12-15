@@ -1,0 +1,160 @@
+const $=id=>document.getElementById(id);
+let account=null, category='', registering=false, publishAfterLogin=false;
+let categories=[];
+const money=new Intl.NumberFormat('ru',{style:'currency',currency:'EUR'});
+const localePrice=value=>value===null?'Цена договорная':value===0?'Бесплатно':money.format(value/100);
+const countries={LV:'Латвия',LT:'Литва',EE:'Эстония'};
+
+function node(tag,text) {
+  const el=document.createElement(tag);
+  if (text!==undefined) el.textContent=text;
+  return el;
+}
+async function request(path,input) {
+  const res=await fetch(path,input?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)}:undefined);
+  const result=await res.json();
+  if (!res.ok) throw Error(result.error||'Запрос не выполнен');
+  return result;
+}
+function photo(item,position) {
+  const img=node('img');
+  img.src='/board/api/photo/'+item.id+'/'+position;
+  img.alt=item.title;
+  img.loading='lazy';
+  return img;
+}
+function showListing(item) {
+  const gallery=node('div');
+  gallery.className='gallery';
+  gallery.append(...item.photos.map(position=>photo(item,position)));
+  const link=node('a','Ссылка на объявление');
+  link.href='/board/?id='+item.id;
+  $('preview').replaceChildren(node('h2',item.title),node('strong',localePrice(item.priceCents)),
+    node('p',item.city+' · '+countries[item.country]+' · '+item.seller),gallery,node('p',item.description),link);
+  if (!$('details').open) $('details').showModal();
+}
+function card(item) {
+  const button=node('button');
+  button.type='button';
+  button.className='card';
+  const copy=node('div');
+  copy.append(node('span',localePrice(item.priceCents)),node('strong',item.title),node('small',item.city+' · '+countries[item.country]));
+  const missing=node('div','Без фото');missing.className='no-photo';
+  button.append(item.photos.length?photo(item,item.photos[0]):missing,copy);
+  button.onclick=()=>showListing(item);
+  return button;
+}
+function drawCategories() {
+  $('categories').replaceChildren(...[['','Все'],...categories.map(c=>[c.slug,c.names.ru])].map(([key,title])=>{
+    const b=node('button',title);
+    b.type='button';
+    b.setAttribute('aria-pressed',String(category===key));
+    b.onclick=()=>{category=key;void load();};
+    return b;
+  }));
+  $('publish').elements.category.replaceChildren(...categories.map(c=>new Option(c.names.ru,c.slug)));
+}
+let fetchNumber=0;
+async function load(id) {
+  const generation=++fetchNumber;
+  const params=new URLSearchParams(new FormData($('search')));
+  if (category) params.set('category',category);
+  if (id) params.set('id',id);
+  $('catalog-status').textContent='Загружаем объявления…';
+  try {
+    const result=await request('/board/api/catalog?'+params);
+    if (generation!==fetchNumber) return;
+    categories=result.categories;
+    drawCategories();
+    $('listings').replaceChildren(...result.items.map(card));
+    const constrained=params.get('city')||params.get('q')||params.get('max')||category;
+    $('catalog-status').textContent=result.items.length?'':constrained?
+      'По этим условиям ничего не найдено. Попробуйте изменить поиск.':
+      id?'Объявление недоступно.':'Объявлений пока нет. Можно бесплатно подать первое.';
+    if (id&&result.items.length) showListing(result.items[0]);
+  } catch(error) {
+    if (generation===fetchNumber) $('catalog-status').textContent=error.message;
+  }
+}
+$('search').onsubmit=event=>{event.preventDefault();void load();};
+function updateAccount(value) {
+  account=value;
+  $('account').textContent=value?'Выйти':'Войти';
+}
+function authMode(value) {
+  registering=value;
+  $('auth-heading').textContent=value?'Регистрация':'Вход';
+  $('auth-submit').textContent=value?'Зарегистрироваться':'Войти';
+  $('auth-mode').textContent=value?'Уже есть аккаунт':'Создать аккаунт';
+  $('name-row').hidden=!value;
+  $('auth').elements.displayName.required=value;
+  $('auth').elements.password.autocomplete=value?'new-password':'current-password';
+  $('auth-status').textContent='';
+}
+$('auth-mode').onclick=()=>authMode(!registering);
+$('account').onclick=async()=>{
+  if (!account) {$('auth-dialog').showModal();return;}
+  try {await request('/api/account/logout',{});updateAccount(null);}
+  catch(error) {$('catalog-status').textContent=error.message;}
+};
+document.querySelectorAll('[data-publish]').forEach(button=>button.onclick=()=>{
+  if (account) $('publish-dialog').showModal();
+  else {publishAfterLogin=true;$('auth-dialog').showModal();}
+});
+document.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>button.closest('dialog').close());
+$('auth').onsubmit=async event=>{
+  event.preventDefault();
+  const button=$('auth-submit');
+  button.disabled=true;
+  try {
+    const values=Object.fromEntries(new FormData(event.currentTarget));
+    const result=await request('/api/account/'+(registering?'register':'login'),values);
+    updateAccount(result.account);
+    $('auth').reset();
+    $('auth-dialog').close();
+    if (publishAfterLogin) {$('publish-dialog').showModal();publishAfterLogin=false;}
+  } catch(error) {$('auth-status').textContent=error.message;}
+  finally {button.disabled=false;}
+};
+async function encode(file) {
+  if (file.size>15000000) throw Error('Размер одного фото не должен превышать 15 МБ.');
+  const bitmap=await createImageBitmap(file);
+  try {
+    const canvas=node('canvas');
+    const scale=Math.min(1,900/Math.max(bitmap.width,bitmap.height));
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+    for (const quality of [.78,.62,.48]) {
+      const base64=canvas.toDataURL('image/webp',quality).split(',')[1];
+      if (base64.length<=235000) return base64;
+    }
+    throw Error('Фото слишком большое после сжатия.');
+  } finally {bitmap.close();}
+}
+$('publish').onsubmit=async event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  const submit=form.querySelector('button.accent');
+  submit.disabled=true;
+  $('publish-status').textContent='Публикуем объявление…';
+  try {
+    const {title,description,city,country,category:kind,price}=Object.fromEntries(new FormData(form));
+    const files=[...$('photos').files];
+    if (files.length>3) throw Error('Выберите максимум три фото.');
+    const photos=[];
+    for (const file of files) photos.push(await encode(file));
+    await request('/board/api/publish',{title,description,city,country,category:kind,photos,
+      priceCents:price===''?null:Math.round(Number(price)*100)});
+    form.reset();
+    $('publish-status').textContent='';
+    $('publish-dialog').close();
+    $('search').reset();
+    category='';
+    await load();
+    location.hash='catalog';
+  } catch(error) {$('publish-status').textContent=error.message;}
+  finally {submit.disabled=false;}
+};
+void request('/api/account/session').then(result=>updateAccount(result.account)).catch(()=>{});
+void load(new URLSearchParams(location.search).get('id'));

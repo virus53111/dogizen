@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Бесплатные объявления в Латвии, Литве и Эстонии. Найдите товары, транспорт, недвижимость и услуги рядом с вами.">
+<link rel="canonical" href="https://murdilimax.com/board/">
+<link rel="stylesheet" href="/board/style.css">
+<title>MurdiliMax — бесплатные объявления Балтии</title>
+</head>
+<body>
+<header class="frame"><a class="brand" href="/board/"><b aria-hidden="true">M</b>MurdiliMax</a><nav><button id="account" type="button">Войти</button><button type="button" class="accent" data-publish>＋ Подать объявление</button></nav></header>
+<main class="frame">
+  <section class="hero">
+    <div><p class="region">Латвия · Литва · Эстония</p><h1>Хорошие вещи<br>есть рядом.</h1><p>Покупайте, продавайте и отдавайте бесплатно.</p><a href="#catalog">Перейти к объявлениям ↓</a></div>
+    <img src="/board/hero.webp" alt="Велосипед, кресло и камера в солнечной квартире" width="1000" height="667" fetchpriority="high">
+  </section>
+  <section id="catalog">
+    <h2>Объявления</h2>
+    <form id="search" class="search">
+      <label>Что ищете?<input name="q" type="search" placeholder="Например, велосипед" maxlength="120"></label>
+      <label>Город<input name="city" placeholder="Например, Рига" maxlength="80"></label>
+      <label>Цена до, €<input name="max" type="number" min="0" max="9999999" step="1"></label>
+      <button class="accent">Найти</button>
+    </form>
+    <div class="categories" id="categories" aria-label="Категории"></div>
+    <p id="catalog-status" role="status">Загружаем объявления…</p>
+    <div class="listings" id="listings"></div>
+  </section>
+</main>
+<footer class="frame"><strong>MurdiliMax</strong><a href="#catalog">Каталог</a><button type="button" data-publish>Подать объявление</button></footer>
+<dialog id="auth-dialog">
+  <form id="auth">
+    <h2 id="auth-heading">Вход</h2>
+    <label id="name-row" hidden>Имя<input name="displayName" autocomplete="nickname" minlength="2" maxlength="60"></label>
+    <label>Электронная почта<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
+    <label>Пароль<input type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
+    <p id="auth-status" role="status"></p>
+    <button class="accent" id="auth-submit">Войти</button><button id="auth-mode" type="button">Создать аккаунт</button><button type="button" data-close>Закрыть</button>
+  </form>
+</dialog>
+<dialog id="publish-dialog">
+  <form id="publish">
+    <h2>Подать объявление бесплатно</h2>
+    <label>Заголовок<input name="title" minlength="4" maxlength="120" required></label>
+    <label>Категория<select name="category" required></select></label>
+    <label>Описание<textarea name="description" rows="4" minlength="10" maxlength="5000" required></textarea></label>
+    <small>При желании укажите в описании контакт для покупателя. Текст объявления общедоступен.</small>
+    <div class="pair"><label>Страна<select name="country"><option value="LV">Латвия</option><option value="LT">Литва</option><option value="EE">Эстония</option></select></label><label>Город<input name="city" minlength="2" maxlength="80" required></label></div>
+    <label>Цена, € <input name="price" type="number" min="0" max="9999999.99" step="0.01" placeholder="Оставьте пустым, если цена договорная"></label>
+    <label>До 3 фотографий<input id="photos" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple></label>
+    <p id="publish-status" role="status"></p>
+    <button class="accent">Опубликовать бесплатно</button><button type="button" data-close>Отмена</button>
+  </form>
+</dialog>
+<dialog id="details"><button type="button" data-close>Закрыть</button><div id="preview"></div></dialog>
+<script type="module" src="/board/app.js"></script>
+</body>
+</html>

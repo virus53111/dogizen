@@ -1,3 +1,4 @@
+import {serveBoard} from './classifieds/api.mjs';
 import {createServer} from 'node:http';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -55,18 +56,18 @@ function getSession(req, res) {
   return session;
 }
 
-async function bytes(req) {
+async function bytes(req, limit = 16000) {
   let length = 0;
   const chunks = [];
   for await (const chunk of req) {
     length += chunk.length;
-    if (length > 16000) throw Error('Запрос слишком большой');
+    if (length > limit) throw Error('Запрос слишком большой');
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
 }
-async function body(req) {
-  return JSON.parse((await bytes(req)).toString('utf8'));
+async function body(req, limit) {
+  return JSON.parse((await bytes(req,limit)).toString('utf8'));
 }
 
 export const server = createServer(async (req,res) => {
@@ -78,6 +79,7 @@ export const server = createServer(async (req,res) => {
     if (!google) return reply(res,503,{error:'Google OAuth не настроен.'});
     return google(req,res,path);
   }
+  if ((path==='/board'||path.startsWith('/board/')) && await serveBoard(req,res,{pool,handleMarket,body,reply})) return;
   if (path === '/healthz') return reply(res,200,{ok:true,service:'murdilimax-ads'});
   if (path === '/campaign-collage.webp' && ['GET','HEAD'].includes(req.method)) {
     try {
