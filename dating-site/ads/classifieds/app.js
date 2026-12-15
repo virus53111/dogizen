@@ -28,7 +28,7 @@ function showListing(item) {
   gallery.className='gallery';
   gallery.append(...item.photos.map(position=>photo(item,position)));
   const link=node('a','Ссылка на объявление');
-  link.href='/board/?id='+item.id;
+  link.href='/?id='+item.id;
   $('preview').replaceChildren(node('h2',item.title),node('strong',localePrice(item.priceCents)),
     node('p',item.city+' · '+countries[item.country]+' · '+item.seller),gallery,node('p',item.description),link);
   if (!$('details').open) $('details').showModal();

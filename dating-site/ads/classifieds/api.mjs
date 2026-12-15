@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 
 const assets=new Map([
-  ['/board/',['text/html','index.html']],
+  ['/',['text/html','index.html']],
   ['/board/app.js',['text/javascript','app.js']],
   ['/board/style.css',['text/css','style.css']],
   ['/board/hero.webp',['image/webp','hero.webp']]
@@ -12,7 +12,9 @@ const valid=(value,min,max)=>typeof value==='string' && value.trim().length>=min
 export async function serveBoard(req,res,{pool,handleMarket,body,reply}) {
   const url=new URL(req.url,'http://localhost');
   const {pathname:path}=url;
-  if (path==='/board') {res.writeHead(308,{Location:'/board/'});res.end();return true;}
+  if ((path==='/board'||path==='/board/') && ['GET','HEAD'].includes(req.method)) {
+    res.writeHead(308,{Location:'/'+url.search});res.end();return true;
+  }
   if (assets.has(path) && ['GET','HEAD'].includes(req.method)) {
     const [type,file]=assets.get(path);
     try {

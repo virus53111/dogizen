@@ -23,7 +23,7 @@ const sessions = new Map();
 const lifetime = 60 * 60 * 1000;
 const fixture = {advertiser:'advertiser', worker:'worker'};
 const assets = new Map([
-  ['/', ['text/html', 'index.html']],
+  ['/ads/', ['text/html', 'index.html']],
   ['/app.css', ['text/css', 'app.css']],
   ['/app.js', ['text/javascript', 'app.js']],
   ['/categories.mjs', ['text/javascript', 'categories.mjs']],
@@ -79,7 +79,7 @@ export const server = createServer(async (req,res) => {
     if (!google) return reply(res,503,{error:'Google OAuth не настроен.'});
     return google(req,res,path);
   }
-  if ((path==='/board'||path.startsWith('/board/')) && await serveBoard(req,res,{pool,handleMarket,body,reply})) return;
+  if ((path==='/'||path==='/board'||path.startsWith('/board/')) && await serveBoard(req,res,{pool,handleMarket,body,reply})) return;
   if (path === '/healthz') return reply(res,200,{ok:true,service:'murdilimax-ads'});
   if (path === '/campaign-collage.webp' && ['GET','HEAD'].includes(req.method)) {
     try {
@@ -90,6 +90,7 @@ export const server = createServer(async (req,res) => {
   }
   if ((req.method === 'GET' || req.method === 'HEAD') && assets.has(path)) {
     const [type,data] = assets.get(path);
+    if (path === '/ads/') res.setHeader('X-Robots-Tag','noindex');
     res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-cache'});
     return res.end(req.method === 'HEAD' ? undefined : data);
   }
