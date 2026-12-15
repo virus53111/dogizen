@@ -11,7 +11,18 @@
 <main class="frame">
 <h1>Панель администратора</h1>
 <p id="summary" role="status">Загружаем состояние каталога…</p>
-<h2>Последние объявления</h2>
+<h2>Подборка MurdiliMax</h2>
+<p id="curated-status" role="status"></p>
+<ul id="curated" class="mine-items"></ul>
+<dialog id="curated-dialog" aria-labelledby="curated-title">
+  <form id="curated-form">
+    <h2 id="curated-title"></h2>
+    <p id="curated-item"></p>
+    <p id="curated-error" role="alert"></p>
+    <div><button type="button" id="curated-cancel">Отмена</button> <button type="submit" id="curated-submit"></button></div>
+  </form>
+</dialog>
+<h2>Последние объявления пользователей</h2>
 <ul id="recent" class="mine-items"></ul>
 </main>
 <script type="module" src="/admin/app.js"></script>

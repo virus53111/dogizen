@@ -1,3 +1,4 @@
+import {archivedCuratedIds,curatedListings,setCuratedArchived} from './classifieds/curated.mjs';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
@@ -28,21 +29,42 @@ export async function isAdmin(cookies,secret,handleMarket) {
   return account?.email?.toLowerCase()===adminEmail;
 }
 
-export async function serveAdmin(req,res,{pool,handleMarket,secret,reply,path}) {
+export async function serveAdmin(req,res,{pool,handleMarket,body,secret,reply,path}) {
   res.setHeader('Cache-Control','private, no-store');
   res.setHeader('X-Robots-Tag','noindex, nofollow');
-  if (!['GET','HEAD'].includes(req.method)) {reply(res,405,{error:'Метод недоступен'});return;}
+  const editing=path==='/api/admin/curated';
+  if (!(editing?req.method==='POST':['GET','HEAD'].includes(req.method))) {
+    reply(res,405,{error:'Метод недоступен'});return;
+  }
   try {
     if (!pool||!await isAdmin(req.headers.cookie,secret,handleMarket)) {
       reply(res,403,{error:'Для доступа войдите через Google под аккаунтом администратора.'});return;
     }
+    if(editing){
+      if(req.headers.origin!=='https://murdilimax.com'||
+        ['cross-site','same-site'].includes(req.headers['sec-fetch-site'])||
+        !req.headers['content-type']?.startsWith('application/json')){
+        reply(res,403,{error:'Запрос отклонён'});return;
+      }
+      let input;
+      try{input=await body(req,1024);}catch{reply(res,400,{error:'Некорректный запрос'});return;}
+      if(!curatedListings.some(item=>item.id===input?.id)||typeof input?.archived!=='boolean'){
+        reply(res,400,{error:'Некорректное объявление'});return;
+      }
+      await setCuratedArchived(pool,input.id,input.archived);
+      reply(res,200,{ok:true});return;
+    }
     if (path==='/api/admin/overview') {
-      const [stats,recent]=await Promise.all([
+      const [archived,stats,recent]=await Promise.all([
+        archivedCuratedIds(pool),
         pool.query("SELECT count(*) FILTER (WHERE status='active')::int AS active, count(*) FILTER (WHERE status='archived')::int AS archived FROM classifieds.listings"),
         pool.query('SELECT id,title,city,country,status,created_at AS "createdAt" FROM classifieds.listings ORDER BY created_at DESC,id LIMIT 50')
       ]);
       if (req.method==='HEAD') {res.writeHead(200);res.end();return;}
-      reply(res,200,{stats:stats.rows[0],items:recent.rows});return;
+      const curated=curatedListings.map(({id,title,city,country})=>({id,title,city,country,archived:archived.has(id)}));
+      const totals=stats.rows[0];
+      reply(res,200,{stats:{active:totals.active+curated.length-archived.size,archived:totals.archived+archived.size},
+        items:recent.rows,curated});return;
     }
     const script=path==='/admin/app.js';
     const file=readFileSync(new URL(script?'admin.js':'admin.html',import.meta.url));

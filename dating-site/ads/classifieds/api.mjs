@@ -1,4 +1,4 @@
-import {curatedListings} from './curated.mjs';
+import {archivedCuratedIds,curatedListings} from './curated.mjs';
 import {readFileSync} from 'node:fs';
 
 import {gunzipSync} from 'node:zlib';
@@ -74,10 +74,11 @@ export async function serveBoard(req,res,{pool,handleMarket,body,reply}) {
       const categories=await pool.query('SELECT slug,names FROM classifieds.categories ORDER BY slug');
       const cityNames=aliasesFor(city.toLowerCase());
       const queryWords=q.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      const archived=await archivedCuratedIds(pool);
       const curated=curatedListings.filter(item=>{
         const itemCity=item.city.toLowerCase();
         const text=(item.title+' '+item.description).toLowerCase();
-        return (!id||item.id===id)&&(!country||item.country===country)&&
+        return !archived.has(item.id)&&(!id||item.id===id)&&(!country||item.country===country)&&
           (!areaCities||areaCities.includes(itemCity))&&(!city||cityNames.includes(itemCity))&&
           (!category||item.category===category)&&(max===null||item.priceCents<=max)&&
           queryWords.every(word=>text.includes(word));
@@ -100,8 +101,11 @@ export async function serveBoard(req,res,{pool,handleMarket,body,reply}) {
     if (photo && req.method==='GET' && uuid.test(photo[1])) {
       const curated=curatedListings.find(item=>item.id===photo[1]&&photo[2]==='0');
       if(curated){
+        if((await archivedCuratedIds(pool)).has(curated.id)){
+          reply(res,404,{error:'Фото не найдено'});return true;
+        }
         const image=readFileSync(new URL('listing-'+curated.category+'.webp',import.meta.url));
-        res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'public, max-age=3600'});
+        res.writeHead(200,{'Content-Type':'image/webp','Cache-Control':'no-store'});
         res.end(image);return true;
       }
       const {rows:[row]}=await pool.query(`SELECT p.image FROM classifieds.photos p JOIN classifieds.listings l

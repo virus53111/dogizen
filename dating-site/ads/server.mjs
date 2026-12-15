@@ -79,8 +79,8 @@ export const server = createServer(async (req,res) => {
   res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
   if (process.env.RENDER) res.setHeader('Strict-Transport-Security','max-age=31536000');
-  if (['/admin','/admin/','/admin/app.js','/api/admin/overview'].includes(path))
-    return serveAdmin(req,res,{pool,handleMarket,secret:process.env.MX_GOOGLE_CLIENT_SECRET,reply,path});
+  if (['/admin','/admin/','/admin/app.js','/api/admin/overview','/api/admin/curated'].includes(path))
+    return serveAdmin(req,res,{pool,handleMarket,body,secret:process.env.MX_GOOGLE_CLIENT_SECRET,reply,path});
   if (['/api/google/start','/api/google/callback'].includes(path) && req.method==='GET') {
     if (!google) return reply(res,503,{error:'Google OAuth не настроен.'});
     return google(req,res,path);

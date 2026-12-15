@@ -15,3 +15,29 @@ export const curatedListings=rows.map(([category,title,city,country,price,descri
   category,title,city,country,priceCents:price*100,description,
   seller:'Подборка MurdiliMax',photos:[0]
 }));
+
+const setupByPool=new WeakMap();
+function prepare(pool) {
+  if(!setupByPool.has(pool)){
+    setupByPool.set(pool,pool.query(`CREATE TABLE IF NOT EXISTS classifieds.curated_archive (
+      listing_id uuid PRIMARY KEY,
+      archived_at timestamptz NOT NULL DEFAULT now()
+    )`).catch(error=>{setupByPool.delete(pool);throw error;}));
+  }
+  return setupByPool.get(pool);
+}
+
+export async function archivedCuratedIds(pool) {
+  await prepare(pool);
+  const {rows}=await pool.query('SELECT listing_id FROM classifieds.curated_archive');
+  return new Set(rows.map(row=>row.listing_id));
+}
+
+export async function setCuratedArchived(pool,id,archived) {
+  await prepare(pool);
+  if(archived){
+    await pool.query('INSERT INTO classifieds.curated_archive(listing_id) VALUES($1) ON CONFLICT DO NOTHING',[id]);
+  } else {
+    await pool.query('DELETE FROM classifieds.curated_archive WHERE listing_id=$1',[id]);
+  }
+}
