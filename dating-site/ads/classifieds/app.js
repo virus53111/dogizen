@@ -1,6 +1,50 @@
 const $=id=>document.getElementById(id);
 let account=null, category='', registering=false, publishAfterLogin=false;
 let categories=[];
+let places={};
+const searchForm=$('search');
+const publishForm=$('publish');
+const areaSelect=searchForm.elements.area;
+const capitals={LV:['Рига','Rīga'],LT:['Вильнюс','Vilnius'],EE:['Таллин','Tallinn']};
+function areaContains(area,row) {
+  return !area||(area[3]===row[3]&&(area[2]==='ADM1'||area[4]===row[4]));
+}
+function placeOptions(listId,rows) {
+  const values=[...new Set(rows.map(row=>row[1]))].sort((a,b)=>a.localeCompare(b));
+  $(listId).replaceChildren(...values.map(name=>new Option(name,name)));
+}
+function updateSearchPlaces(resetArea=false) {
+  const country=searchForm.elements.country.value;
+  const rows=places[country]||Object.values(places).flat();
+  if (resetArea) {
+    areaSelect.replaceChildren(new Option('Все районы',''),...rows
+      .filter(row=>country&&/^ADM[12]$/.test(row[2]))
+      .sort((a,b)=>a[1].localeCompare(b[1]))
+      .map(row=>new Option(row[1],row[0])));
+    areaSelect.disabled=!country;
+  }
+  const area=rows.find(row=>row[0]===areaSelect.value);
+  placeOptions('search-places',rows.filter(row=>areaContains(area,row)));
+}
+function updatePublishPlaces() {
+  placeOptions('publish-places',places[publishForm.elements.country.value]||[]);
+}
+searchForm.elements.country.onchange=()=>{
+  searchForm.elements.city.value='';
+  updateSearchPlaces(true);
+};
+areaSelect.onchange=()=>{
+  searchForm.elements.city.value='';
+  updateSearchPlaces();
+};
+publishForm.elements.country.onchange=updatePublishPlaces;
+searchForm.addEventListener('reset',()=>queueMicrotask(()=>updateSearchPlaces(true)));
+request('/board/places.json').then(data=>{
+  places=data;
+  updateSearchPlaces(true);
+  updatePublishPlaces();
+}).catch(()=>{});
+
 const money=new Intl.NumberFormat('ru',{style:'currency',currency:'EUR'});
 const localePrice=value=>value===null?'Цена договорная':value===0?'Бесплатно':money.format(value/100);
 const countries={LV:'Латвия',LT:'Литва',EE:'Эстония'};
@@ -68,7 +112,7 @@ async function load(id) {
     categories=result.categories;
     drawCategories();
     $('listings').replaceChildren(...result.items.map(card));
-    const constrained=params.get('city')||params.get('q')||params.get('max')||category;
+    const constrained=params.get('city')||params.get('q')||params.get('max')||params.get('country')||params.get('area')||category;
     $('catalog-status').textContent=result.items.length?'':constrained?
       'По этим условиям ничего не найдено. Попробуйте изменить поиск.':
       id?'Объявление недоступно.':'Объявлений пока нет. Можно бесплатно подать первое.';
@@ -86,7 +130,10 @@ document.querySelectorAll('[data-category]').forEach(tile=>tile.onclick=()=>{
   $('catalog').scrollIntoView();
 });
 document.querySelectorAll('[data-city]').forEach(button=>button.onclick=()=>{
-  $('search').elements.city.value=button.dataset.city;
+  const country=Object.keys(capitals).find(code=>capitals[code][0]===button.dataset.city);
+  searchForm.elements.country.value=country;
+  updateSearchPlaces(true);
+  searchForm.elements.city.value=button.dataset.city;
   $('search').requestSubmit();
 });
 function updateAccount(value) {

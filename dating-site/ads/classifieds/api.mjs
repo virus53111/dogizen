@@ -1,12 +1,19 @@
 import {readFileSync} from 'node:fs';
 
+import {gunzipSync} from 'node:zlib';
+
+const placesJson=gunzipSync(readFileSync(new URL('places.json.gz',import.meta.url)));
+const places=JSON.parse(placesJson);
+const cityAliases=[['rīga','riga','рига'],['vilnius','вильнюс'],['tallinn','таллин','таллинн']];
+const aliasesFor=name=>cityAliases.find(group=>group.includes(name))||[name];
 const assets=new Map([
+  ['/board/places.json',['application/json','places.json']],
   ['/',['text/html','index.html']],
   ['/board/app.js',['text/javascript','app.js']],
   ['/board/style.css',['text/css','style.css']],
   ['/board/editorial.css',['text/css','editorial.css']],
   ['/board/editorial-hero.webp',['image/webp','editorial-hero.webp']],
-  ...['property','electronics','home','fashion','services','vehicles'].map(category=>{
+  ...['property','electronics','home','fashion','services','vehicles','jobs','sport','free'].map(category=>{
     const file='editorial-'+category+'.webp';
     return ['/board/'+file,['image/webp',file]];
   }),
@@ -25,7 +32,7 @@ export async function serveBoard(req,res,{pool,handleMarket,body,reply}) {
   if (assets.has(path) && ['GET','HEAD'].includes(req.method)) {
     const [type,file]=assets.get(path);
     try {
-      const data=readFileSync(new URL(file,import.meta.url));
+      const data=file==='places.json'?placesJson:readFileSync(new URL(file,import.meta.url));
       res.writeHead(200,{'Content-Type':type+(type.startsWith('text/')?'; charset=utf-8':''),'Cache-Control':'no-cache'});
       res.end(req.method==='HEAD'?undefined:data);
     } catch { reply(res,404,{error:'Файл не найден'}); }
@@ -37,6 +44,12 @@ export async function serveBoard(req,res,{pool,handleMarket,body,reply}) {
     const endpoint=path.slice('/board/api/'.length);
     if (endpoint==='catalog' && req.method==='GET') {
       const q=(url.searchParams.get('q')||'').trim().slice(0,120);
+      const requestedCountry=url.searchParams.get('country');
+      const country=Object.hasOwn(places,requestedCountry)?requestedCountry:'';
+      const areaId=url.searchParams.get('area');
+      const area=country&&places[country].find(row=>row[0]===areaId&&/^ADM[12]$/.test(row[2]));
+      const areaCities=area?places[country].filter(row=>row[3]===area[3]&&
+        (area[2]==='ADM1'||row[4]===area[4])).flatMap(row=>aliasesFor(row[1].toLowerCase())):null;
       const city=(url.searchParams.get('city')||'').trim().slice(0,80);
       const category=(url.searchParams.get('category')||'').slice(0,40);
       const raw=url.searchParams.get('max')||'';
@@ -49,9 +62,10 @@ export async function serveBoard(req,res,{pool,handleMarket,body,reply}) {
           ARRAY(SELECT position FROM classifieds.photos p WHERE p.listing_id=l.id ORDER BY position) AS photos
         FROM classifieds.listings l JOIN mx.accounts a ON a.id=l.owner_id
         WHERE l.status='active' AND ($1='' OR to_tsvector('simple',l.title||' '||l.description) @@ plainto_tsquery('simple',$1))
-          AND ($2='' OR lower(l.city)=lower($2)) AND ($3='' OR l.category=$3)
+          AND ($2='' OR lower(l.city)=ANY($8::text[])) AND ($3='' OR l.category=$3)
           AND ($4::int IS NULL OR l.price_cents <= $4) AND ($5::uuid IS NULL OR l.id=$5)
-        ORDER BY l.created_at DESC,l.id LIMIT 40`,[q,city,category,max,id]);
+          AND ($6='' OR l.country=$6) AND ($7::text[] IS NULL OR lower(l.city)=ANY($7::text[]))
+        ORDER BY l.created_at DESC,l.id LIMIT 40`,[q,city,category,max,id,country,areaCities,aliasesFor(city.toLowerCase())]);
       const categories=await pool.query('SELECT slug,names FROM classifieds.categories ORDER BY slug');
       reply(res,200,{items:listings.rows,categories:categories.rows});
       return true;
