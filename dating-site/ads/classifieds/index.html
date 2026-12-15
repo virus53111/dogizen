@@ -9,7 +9,7 @@
 <title>MurdiliMax — бесплатные объявления Балтии</title>
 </head>
 <body>
-<header class="masthead"><div class="frame masthead-inner"><a class="brand" href="/">MurdiliMax<b aria-hidden="true">/</b></a><nav aria-label="Главное меню"><a href="#catalog">Каталог</a><button id="account" type="button">Войти</button><button type="button" class="accent" data-publish>Подать объявление</button></nav></div></header>
+<header class="masthead"><div class="frame masthead-inner"><a class="brand" href="/">MurdiliMax<b aria-hidden="true">/</b></a><nav aria-label="Главное меню"><a href="#catalog">Каталог</a><button type="button" class="mine-entry" data-mine>Мои объявления</button><button id="account" type="button">Войти</button><button type="button" class="accent" data-publish>Подать объявление</button></nav></div></header>
 <main class="frame">
   <section class="find" aria-label="Поиск объявлений">
     <a class="category-shortcut" href="#categories">▦  Все категории</a><form id="search" class="search">
@@ -43,7 +43,7 @@
     <aside class="market-sidebar" aria-labelledby="seller-title"><h2 id="seller-title">Для продавцов</h2><p>Разместите объявление с фотографиями бесплатно.</p><button class="accent" type="button" data-publish>Подать объявление</button><h2>Объявления по городам</h2><ul><li><button type="button" data-city="Рига">Рига</button></li><li><button type="button" data-city="Вильнюс">Вильнюс</button></li><li><button type="button" data-city="Таллин">Таллин</button></li></ul></aside></div>
 </main>
 <footer class="frame"><strong>MurdiliMax</strong><a href="#catalog">Каталог</a><button type="button" data-publish>Подать объявление</button></footer>
-<nav class="phone-nav" aria-label="Быстрые действия"><a href="#catalog">Каталог</a><button type="button" data-publish>Подать</button><button type="button" id="phone-account">Войти</button></nav>
+<nav class="phone-nav" aria-label="Быстрые действия"><a href="#catalog">Каталог</a><button type="button" data-publish>Подать</button><button type="button" data-mine>Мои объявления</button><button type="button" id="phone-account">Войти</button></nav>
 <dialog id="auth-dialog">
   <form id="auth">
     <h2 id="auth-heading">Вход</h2>
@@ -67,6 +67,21 @@
     <label>До 3 фотографий<input id="photos" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple></label>
     <p id="publish-status" role="status"></p>
     <button class="accent">Опубликовать бесплатно</button><button type="button" data-close>Отмена</button>
+  </form>
+</dialog>
+<dialog id="mine-dialog" aria-labelledby="mine-title">
+  <h2 id="mine-title">Мои объявления</h2>
+  <p id="mine-status" role="status"></p>
+  <ul id="mine-items" class="mine-items"></ul>
+  <button type="button" data-close>Закрыть</button>
+</dialog>
+<dialog id="archive-dialog" aria-labelledby="archive-title">
+  <form id="archive-form">
+    <h2 id="archive-title">Удалить объявление?</h2>
+    <p id="archive-item"></p>
+    <p>Оно исчезнет из каталога, а ссылка и фотографии перестанут открываться.</p>
+    <p id="archive-status" role="status"></p>
+    <div><button type="button" data-close>Отмена</button> <button class="danger" type="submit">Удалить</button></div>
   </form>
 </dialog>
 <dialog id="details"><button type="button" data-close>Закрыть</button><div id="preview"></div></dialog>

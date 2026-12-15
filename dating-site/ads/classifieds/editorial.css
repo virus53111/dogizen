@@ -103,3 +103,16 @@ body{background:#fff}
   .geo-filters label{flex:1 1 43%}
   .geo-filters a{padding:0}
 }
+
+.mine-items{list-style:none;padding:0;margin:0 0 14px}
+.mine-items li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.mine-items strong,.mine-items small{display:block;overflow-wrap:anywhere}
+.mine-items small{color:var(--muted)}
+#mine-status:empty{display:none}
+#archive-item{font-weight:700;overflow-wrap:anywhere}
+.danger{background:#a91f32;border-color:#a91f32;color:#fff;font-weight:700}
+.danger:hover{background:#891829}
+@media(max-width:600px){
+  .phone-nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+  .phone-nav a,.phone-nav button{padding-inline:3px;font-size:12px}
+}

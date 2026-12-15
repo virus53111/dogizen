@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-let account=null, category='', registering=false, publishAfterLogin=false;
+let account=null, category='', registering=false, afterLogin=null;
 let categories=[];
 let places={};
 const searchForm=$('search');
@@ -154,14 +154,73 @@ function authMode(value) {
 $('auth-mode').onclick=()=>authMode(!registering);
 $('account').onclick=async()=>{
   if (!account) {$('auth-dialog').showModal();return;}
-  try {await request('/api/account/logout',{});updateAccount(null);}
+  try {await request('/api/account/logout',{});updateAccount(null);$('mine-items').replaceChildren();}
   catch(error) {$('catalog-status').textContent=error.message;}
 };
 $('phone-account').onclick=()=>$('account').click();
 document.querySelectorAll('[data-publish]').forEach(button=>button.onclick=()=>{
   if (account) $('publish-dialog').showModal();
-  else {publishAfterLogin=true;$('auth-dialog').showModal();}
+  else {afterLogin=()=>$('publish-dialog').showModal();$('auth-dialog').showModal();}
 });
+$('auth-dialog').addEventListener('close',()=>{afterLogin=null;});
+let archiveId=null;
+let mineRequest=0;
+$('mine-dialog').addEventListener('close',()=>{mineRequest++;});
+async function openMine() {
+  const requestId=++mineRequest;
+  $('mine-status').textContent='Загружаем объявления…';
+  $('mine-items').replaceChildren();
+  if (!$('mine-dialog').open) $('mine-dialog').showModal();
+  try {
+    const {items}=await request('/board/api/mine');
+    if (requestId!==mineRequest) return;
+    $('mine-status').textContent=items.length?'':'У вас пока нет активных объявлений.';
+    for (const item of items) {
+      const row=node('li');
+      const info=node('div');
+      info.append(node('strong',item.title),node('small',item.city+' · '+localePrice(item.priceCents)));
+      const remove=node('button','Удалить');
+      remove.type='button';
+      remove.setAttribute('aria-label','Удалить объявление «'+item.title+'»');
+      remove.onclick=()=>{
+        archiveId=item.id;
+        $('archive-item').textContent=item.title;
+        $('archive-status').textContent='';
+        $('archive-dialog').showModal();
+      };
+      row.append(info,remove);
+      $('mine-items').append(row);
+    }
+  } catch(error) {
+    if (requestId===mineRequest) $('mine-status').textContent=error.message;
+  }
+}
+document.querySelectorAll('[data-mine]').forEach(button=>button.onclick=()=>{
+  if (account) {void openMine();return;}
+  afterLogin=openMine;
+  $('auth-dialog').showModal();
+});
+$('archive-dialog').addEventListener('cancel',event=>{
+  if ($('archive-form').querySelector('[type=submit]').disabled) event.preventDefault();
+});
+$('archive-form').onsubmit=async event=>{
+  event.preventDefault();
+  const button=event.currentTarget.querySelector('[type=submit]');
+  if (button.disabled||!archiveId) return;
+  const cancel=event.currentTarget.querySelector('[data-close]');
+  button.disabled=true;
+  cancel.disabled=true;
+  $('archive-status').textContent='';
+  try {
+    await request('/board/api/archive',{id:archiveId});
+    $('archive-dialog').close();
+    await Promise.all([openMine(),load()]);
+    $('mine-status').textContent=$('mine-status').textContent
+      ? 'Объявление удалено. '+$('mine-status').textContent
+      : 'Объявление удалено.';
+  } catch(error) {$('archive-status').textContent=error.message;}
+  finally {button.disabled=false;cancel.disabled=false;}
+};
 document.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>button.closest('dialog').close());
 $('auth').onsubmit=async event=>{
   event.preventDefault();
@@ -173,7 +232,9 @@ $('auth').onsubmit=async event=>{
     updateAccount(result.account);
     $('auth').reset();
     $('auth-dialog').close();
-    if (publishAfterLogin) {$('publish-dialog').showModal();publishAfterLogin=false;}
+    const next=afterLogin;
+    afterLogin=null;
+    next?.();
   } catch(error) {$('auth-status').textContent=error.message;}
   finally {button.disabled=false;}
 };

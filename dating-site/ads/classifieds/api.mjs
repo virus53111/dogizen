@@ -70,6 +70,17 @@ export async function serveBoard(req,res,{pool,handleMarket,body,reply}) {
       reply(res,200,{items:listings.rows,categories:categories.rows});
       return true;
     }
+    if (endpoint==='mine' && req.method==='GET') {
+      res.setHeader('Cache-Control','private, no-store');
+      const {account}=await handleMarket({method:'GET',route:'session',cookies:req.headers.cookie});
+      if (!account) {reply(res,401,{error:'Войдите, чтобы увидеть свои объявления'});return true;}
+      const {rows}=await pool.query(`
+        SELECT id,title,city,country,price_cents AS "priceCents"
+        FROM classifieds.listings WHERE owner_id=$1 AND status='active'
+        ORDER BY created_at DESC,id`,[account.id]);
+      reply(res,200,{items:rows});
+      return true;
+    }
     const photo=endpoint.match(/^photo\/([^/]+)\/([0-7])$/);
     if (photo && req.method==='GET' && uuid.test(photo[1])) {
       const {rows:[row]}=await pool.query(`SELECT p.image FROM classifieds.photos p JOIN classifieds.listings l
@@ -83,13 +94,13 @@ export async function serveBoard(req,res,{pool,handleMarket,body,reply}) {
         reply(res,403,{error:'Запрос отклонён'});return true;
       }
       const {account}=await handleMarket({method:'GET',route:'session',cookies:req.headers.cookie});
-      if (!account) {reply(res,401,{error:'Войдите, чтобы подать объявление'});return true;}
+      if (!account) {reply(res,401,{error:'Войдите, чтобы управлять объявлениями'});return true;}
       let form;
-      try {form=await body(req,780000);} catch {reply(res,400,{error:'Некорректные данные или слишком большие фото'});return true;}
+      try {form=await body(req,endpoint==='archive'?1024:780000);} catch {reply(res,400,{error:'Некорректные данные или слишком большие фото'});return true;}
       if (endpoint==='archive') {
         if (!uuid.test(form?.id||'')) {reply(res,400,{error:'Некорректное объявление'});return true;}
         const result=await pool.query(`UPDATE classifieds.listings SET status='archived',updated_at=now()
-          WHERE id=$1 AND owner_id=$2 AND status='active'`,[form.id,account.id]);
+          WHERE id=$1 AND owner_id=$2 AND status IN ('active','archived')`,[form.id,account.id]);
         reply(res,result.rowCount?200:404,result.rowCount?{ok:true}:{error:'Объявление недоступно'});
         return true;
       }
