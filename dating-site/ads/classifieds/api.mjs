@@ -4,6 +4,12 @@ const assets=new Map([
   ['/',['text/html','index.html']],
   ['/board/app.js',['text/javascript','app.js']],
   ['/board/style.css',['text/css','style.css']],
+  ['/board/editorial.css',['text/css','editorial.css']],
+  ['/board/editorial-hero.webp',['image/webp','editorial-hero.webp']],
+  ...['property','electronics','home','fashion','services','vehicles'].map(category=>{
+    const file='editorial-'+category+'.webp';
+    return ['/board/'+file,['image/webp',file]];
+  }),
   ['/board/hero.webp',['image/webp','hero.webp']],
   ['/board/categories.webp',['image/webp','categories.webp']]
 ]);

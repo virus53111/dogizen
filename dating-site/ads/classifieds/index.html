@@ -5,14 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Бесплатные объявления в Латвии, Литве и Эстонии. Найдите товары, транспорт, недвижимость и услуги рядом с вами.">
 <link rel="canonical" href="https://murdilimax.com/">
-<link rel="stylesheet" href="/board/style.css">
+<link rel="stylesheet" href="/board/editorial.css">
 <title>MurdiliMax — бесплатные объявления Балтии</title>
 </head>
 <body>
-<header class="masthead"><div class="frame masthead-inner"><a class="brand" href="/"><b aria-hidden="true">M</b>MurdiliMax</a><nav aria-label="Главное меню"><a href="#catalog">Каталог</a><button id="account" type="button">Войти</button><button type="button" class="accent" data-publish>＋ Подать объявление</button></nav></div></header>
+<header class="masthead"><div class="frame masthead-inner"><a class="brand" href="/">MurdiliMax<b aria-hidden="true">/</b></a><nav aria-label="Главное меню"><a href="#catalog">Каталог</a><button id="account" type="button">Войти</button><button type="button" class="accent" data-publish>Подать объявление</button></nav></div></header>
 <main class="frame">
-  <section class="find" aria-labelledby="market-title">
-    <div class="market-title"><h1 id="market-title">Объявления рядом</h1><p>Латвия · Литва · Эстония</p></div>
+  <section class="lead-story" aria-labelledby="market-title">
+    <div class="lead-copy"><p class="region">Латвия · Литва · Эстония</p><h1 id="market-title">Найдите<br>ближе<span>.</span></h1><p>Объявления рядом. Для жизни, работы и больших планов.</p></div>
+    <img src="/board/editorial-hero.webp" alt="Серебристый автомобиль у бетонного здания на побережье" width="1440" height="640" fetchpriority="high">
+  </section>
+  <section class="find" aria-label="Поиск объявлений">
     <form id="search" class="search">
       <label>Что ищете?<input name="q" type="search" placeholder="Например, велосипед" maxlength="120"></label>
       <label>Город<input name="city" placeholder="Например, Рига" maxlength="80"></label>
@@ -21,12 +24,14 @@
     </form>
   </section>
   <section class="visual-categories" aria-labelledby="visual-title">
-    <div class="section-title"><h2 id="visual-title">Популярные категории</h2><a href="#catalog">Все категории ↗</a></div>
+    <div class="section-title"><h2 id="visual-title">Категории</h2><a href="#catalog">Все категории ↗</a></div>
     <div class="visual-grid">
-      <button class="visual-tile tile-car" type="button" data-category="vehicles"><span>Транспорт</span><b aria-hidden="true">↗</b></button>
-      <button class="visual-tile tile-tech" type="button" data-category="electronics"><span>Электроника</span><b aria-hidden="true">↗</b></button>
-      <button class="visual-tile tile-home" type="button" data-category="home"><span>Дом и сад</span><b aria-hidden="true">↗</b></button>
-      <button class="visual-tile tile-sport" type="button" data-category="sport"><span>Спорт и отдых</span><b aria-hidden="true">↗</b></button>
+      <button class="visual-tile tile-property" type="button" data-category="property"><img src="/board/editorial-property.webp" alt="" loading="lazy"><span>Недвижимость</span><b aria-hidden="true">↗</b></button>
+      <button class="visual-tile tile-tech" type="button" data-category="electronics"><img src="/board/editorial-electronics.webp" alt="" loading="lazy"><span>Электроника</span><b aria-hidden="true">↗</b></button>
+      <button class="visual-tile tile-home" type="button" data-category="home"><img src="/board/editorial-home.webp" alt="" loading="lazy"><span>Мебель и дом</span><b aria-hidden="true">↗</b></button>
+      <button class="visual-tile tile-fashion" type="button" data-category="fashion"><img src="/board/editorial-fashion.webp" alt="" loading="lazy"><span>Одежда</span><b aria-hidden="true">↗</b></button>
+      <button class="visual-tile tile-services" type="button" data-category="services"><img src="/board/editorial-services.webp" alt="" loading="lazy"><span>Услуги</span><b aria-hidden="true">↗</b></button>
+      <button class="visual-tile tile-car" type="button" data-category="vehicles"><img src="/board/editorial-vehicles.webp" alt="" loading="lazy"><span>Транспорт</span><b aria-hidden="true">↗</b></button>
     </div>
   </section>
   <section id="catalog">
@@ -37,6 +42,7 @@
   </section>
 </main>
 <footer class="frame"><strong>MurdiliMax</strong><a href="#catalog">Каталог</a><button type="button" data-publish>Подать объявление</button></footer>
+<nav class="phone-nav" aria-label="Быстрые действия"><a href="#catalog">Каталог</a><button type="button" data-publish>Подать</button><button type="button" id="phone-account">Войти</button></nav>
 <dialog id="auth-dialog">
   <form id="auth">
     <h2 id="auth-heading">Вход</h2>

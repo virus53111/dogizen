@@ -86,6 +86,7 @@ document.querySelectorAll('[data-category]').forEach(tile=>tile.onclick=()=>{
 function updateAccount(value) {
   account=value;
   $('account').textContent=value?'Выйти':'Войти';
+  $('phone-account').textContent=value?'Выйти':'Войти';
 }
 function authMode(value) {
   registering=value;
@@ -103,6 +104,7 @@ $('account').onclick=async()=>{
   try {await request('/api/account/logout',{});updateAccount(null);}
   catch(error) {$('catalog-status').textContent=error.message;}
 };
+$('phone-account').onclick=()=>$('account').click();
 document.querySelectorAll('[data-publish]').forEach(button=>button.onclick=()=>{
   if (account) $('publish-dialog').showModal();
   else {publishAfterLogin=true;$('auth-dialog').showModal();}
