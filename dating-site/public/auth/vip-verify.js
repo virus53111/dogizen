@@ -1,1 +1,0 @@
-/* Inactive. Historical implementation retained in repository history. */
