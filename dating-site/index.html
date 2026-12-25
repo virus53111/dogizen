@@ -114,28 +114,11 @@
   .candles {
     position: absolute;
     bottom: 10px;
-    left: 2px;
-    right: 45px;
+    left: 4px;
+    right: 50px;
     height: 360px;
     z-index: 4;
   }
-  .candle {
-    position: absolute;
-    width: 4px;
-    bottom: 0;
-  }
-  .candle .body {
-    position: absolute;
-    width: 100%;
-  }
-  .candle .wick {
-    position: absolute;
-    width: 1px;
-    left: 50%;
-    transform: translateX(-50%);
-  }
-  .g { background: var(--green); }
-  .r { background: var(--red); }
   .footer {
     background: #0d1014;
     padding: 12px 16px;
@@ -194,29 +177,70 @@
       <div>0.01</div>
     </div>
     <div class="candles">
-      <!-- Thin realistic candlesticks like original -->
-      <div class="candle g" style="left:0%; height:90%;"><div class="body" style="height:15%; bottom:48%;"></div><div class="wick" style="height:100%; bottom:0;"></div></div>
-      <div class="candle r" style="left:4.5%; height:55%;"><div class="body" style="height:12%; bottom:35%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle g" style="left:9%; height:96%;"><div class="body" style="height:20%; bottom:42%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle g" style="left:13.5%; height:82%;"><div class="body" style="height:14%; bottom:48%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle r" style="left:18%; height:48%;"><div class="body" style="height:10%; bottom:30%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle g" style="left:22.5%; height:94%;"><div class="body" style="height:18%; bottom:50%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle r" style="left:27%; height:42%;"><div class="body" style="height:8%; bottom:28%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle g" style="left:31.5%; height:76%;"><div class="body" style="height:13%; bottom:40%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle r" style="left:36%; height:46%;"><div class="body" style="height:9%; bottom:32%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle g" style="left:40.5%; height:84%;"><div class="body" style="height:16%; bottom:44%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle g" style="left:45%; height:54%;"><div class="body" style="height:11%; bottom:34%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle r" style="left:49.5%; height:36%;"><div class="body" style="height:7%; bottom:26%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle g" style="left:54%; height:78%;"><div class="body" style="height:15%; bottom:42%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle g" style="left:58.5%; height:62%;"><div class="body" style="height:12%; bottom:36%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle r" style="left:63%; height:40%;"><div class="body" style="height:8%; bottom:28%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle g" style="left:67.5%; height:74%;"><div class="body" style="height:14%; bottom:34%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle g" style="left:72%; height:60%;"><div class="body" style="height:12%; bottom:32%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle r" style="left:76.5%; height:44%;"><div class="body" style="height:9%; bottom:30%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle g" style="left:81%; height:70%;"><div class="body" style="height:13%; bottom:36%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle g" style="left:85.5%; height:58%;"><div class="body" style="height:11%; bottom:30%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle r" style="left:90%; height:38%;"><div class="body" style="height:7%; bottom:24%;"></div><div class="wick" style="height:100%;"></div></div>
-      <div class="candle g" style="left:94.5%; height:66%;"><div class="body" style="height:12%; bottom:32%;"></div><div class="wick" style="height:100%;"></div></div>
+      
+<svg viewBox="0 0 380 340" style="width:100%;height:100%;position:absolute;bottom:0;left:0;">
+  <!-- Thin realistic candlesticks -->
+  <g stroke-width="1" fill="none">
+    <!-- Green candles -->
+    <line x1="8" y1="20" x2="8" y2="320" stroke="#0ecb81"/>
+    <rect x="5" y="140" width="6" height="50" fill="#0ecb81"/>
+    
+    <line x1="28" y1="50" x2="28" y2="280" stroke="#f6465d"/>
+    <rect x="25" y="160" width="6" height="40" fill="#f6465d"/>
+    
+    <line x1="48" y1="15" x2="48" y2="330" stroke="#0ecb81"/>
+    <rect x="45" y="120" width="6" height="70" fill="#0ecb81"/>
+    
+    <line x1="68" y1="40" x2="68" y2="290" stroke="#0ecb81"/>
+    <rect x="65" y="150" width="6" height="45" fill="#0ecb81"/>
+    
+    <line x1="88" y1="70" x2="88" y2="250" stroke="#f6465d"/>
+    <rect x="85" y="170" width="6" height="35" fill="#f6465d"/>
+    
+    <line x1="108" y1="25" x2="108" y2="310" stroke="#0ecb81"/>
+    <rect x="105" y="130" width="6" height="60" fill="#0ecb81"/>
+    
+    <line x1="128" y1="80" x2="128" y2="240" stroke="#f6465d"/>
+    <rect x="125" y="175" width="6" height="30" fill="#f6465d"/>
+    
+    <line x1="148" y1="45" x2="148" y2="270" stroke="#0ecb81"/>
+    <rect x="145" y="155" width="6" height="40" fill="#0ecb81"/>
+    
+    <line x1="168" y1="65" x2="168" y2="255" stroke="#f6465d"/>
+    <rect x="165" y="165" width="6" height="35" fill="#f6465d"/>
+    
+    <line x1="188" y1="35" x2="188" y2="285" stroke="#0ecb81"/>
+    <rect x="185" y="145" width="6" height="50" fill="#0ecb81"/>
+    
+    <line x1="208" y1="75" x2="208" y2="235" stroke="#0ecb81"/>
+    <rect x="205" y="160" width="6" height="35" fill="#0ecb81"/>
+    
+    <line x1="228" y1="90" x2="228" y2="220" stroke="#f6465d"/>
+    <rect x="225" y="180" width="6" height="25" fill="#f6465d"/>
+    
+    <line x1="248" y1="50" x2="248" y2="265" stroke="#0ecb81"/>
+    <rect x="245" y="150" width="6" height="45" fill="#0ecb81"/>
+    
+    <line x1="268" y1="60" x2="268" y2="250" stroke="#0ecb81"/>
+    <rect x="265" y="155" width="6" height="40" fill="#0ecb81"/>
+    
+    <line x1="288" y1="85" x2="288" y2="230" stroke="#f6465d"/>
+    <rect x="285" y="175" width="6" height="30" fill="#f6465d"/>
+    
+    <line x1="308" y1="55" x2="308" y2="255" stroke="#0ecb81"/>
+    <rect x="305" y="150" width="6" height="40" fill="#0ecb81"/>
+    
+    <line x1="328" y1="70" x2="328" y2="240" stroke="#0ecb81"/>
+    <rect x="325" y="160" width="6" height="35" fill="#0ecb81"/>
+    
+    <line x1="348" y1="95" x2="348" y2="215" stroke="#f6465d"/>
+    <rect x="345" y="175" width="6" height="25" fill="#f6465d"/>
+    
+    <line x1="368" y1="65" x2="368" y2="245" stroke="#0ecb81"/>
+    <rect x="365" y="155" width="6" height="35" fill="#0ecb81"/>
+  </g>
+</svg>
+
     </div>
   </div>
 
