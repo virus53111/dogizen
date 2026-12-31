@@ -1,25 +1,23 @@
-const http = require("node:http");
-const fs = require("node:fs");
-const path = require("node:path");
-
-const files = new Map([
-  ["/", ["index.html", "text/html; charset=utf-8"]],
-  ["/index.html", ["index.html", "text/html; charset=utf-8"]],
-  ["/max.jpg", ["max.jpg", "image/jpeg"]],
-  ["/robots.txt", ["robots.txt", "text/plain; charset=utf-8"]],
-  ["/sitemap.xml", ["sitemap.xml", "application/xml"]]
-]);
-
-http.createServer((req, res) => {
-  const route = req.url.split("?")[0];
-  if (route === "/healthz") return res.end("ok");
-  const file = files.get(route);
-  if (!file) return res.writeHead(404).end("Not found");
-  res.writeHead(200, {
-    "Content-Type": file[1],
-    "Cache-Control": route === "/max.jpg" ? "public, max-age=86400" : "no-cache",
-    "X-Content-Type-Options": "nosniff"
-  });
-  fs.createReadStream(path.join(__dirname, file[0])).on("error", () => res.destroy()).pipe(res);
-}).listen(process.env.PORT || 10000);
-
+require('./build.js')
+const http=require('node:http'), fs=require('node:fs'),path=require('node:path')
+const root=path.join(__dirname,'public')
+const types={'.html':'text/html; charset=utf-8','.jpg':'image/jpeg','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8','.xml':'application/xml'}
+const files=new Map()
+function load(dir){
+  for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+    const file=path.join(dir,entry.name)
+    if(entry.isDirectory()) load(file)
+    else files.set('/'+path.relative(root,file).split(path.sep).join('/').replace(/index\.html$/,''),file)
+  }
+}
+load(root)
+http.createServer((req,res)=>{
+ const [route,query]=req.url.split('?')
+ if(route==='/healthz')return res.end('ok')
+ const canonical=route.endsWith('/index.html')?route.slice(0,-10):route+'/'
+ if(files.has(canonical))return res.writeHead(301,{Location:canonical+(query?'?'+query:'')}).end()
+ const file=files.get(route)
+ if(!file)return res.writeHead(404).end('Not found')
+ res.writeHead(200,{'Content-Type':types[path.extname(file)],'X-Content-Type-Options':'nosniff','Cache-Control':route==='/max.jpg'?'public, max-age=86400':'no-cache'})
+ fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res)
+}).listen(process.env.PORT||10000)
