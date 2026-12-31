@@ -1,7 +1,7 @@
 require('./build.js')
 const http=require('node:http'), fs=require('node:fs'),path=require('node:path')
 const root=path.join(__dirname,'public')
-const types={'.png':'image/png','.webmanifest':'application/manifest+json','.js':'text/javascript','.html':'text/html; charset=utf-8','.webp':'image/webp','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8','.xml':'application/xml'}
+const types={'.json':'application/json','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json','.js':'text/javascript','.html':'text/html; charset=utf-8','.webp':'image/webp','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8','.xml':'application/xml'}
 const files=new Map()
 function load(dir){
   for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
@@ -16,6 +16,9 @@ for(const file of files.values()){
  if(!file.endsWith('.html'))continue
  for(const m of fs.readFileSync(file,'utf8').matchAll(/data-source="([a-z-]+)"/g))sources.add(m[1])
 }
+const gzip=require('node:zlib').gzipSync
+const compressed=new Map()
+const tags=new Map()
 http.createServer((req,res)=>{
  const [route,query]=req.url.split('?')
  if(route.startsWith('/events/click/')){
@@ -30,7 +33,17 @@ http.createServer((req,res)=>{
  if(files.has(canonical))return res.writeHead(301,{Location:canonical+(query?'?'+query:'')}).end()
  const file=files.get(route)
  if(!file)return res.writeHead(404).end('Not found')
- res.writeHead(200,{'Content-Type':types[path.extname(file)],'X-Content-Type-Options':'nosniff','Cache-Control':route==='/max-cat.webp'?'public, max-age=86400':'no-cache'})
+ if(!tags.has(file))tags.set(file,'W/"'+require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex')+'"')
+ const tag=tags.get(file)
+ res.setHeader('ETag',tag)
+ res.setHeader('Vary','Accept-Encoding')
+ if(req.headers['if-none-match']===tag)return res.writeHead(304).end()
+ if(/\bgzip\b/.test(req.headers['accept-encoding']||'')&&/\.(html|json|css|js|xml|svg)$/.test(file)){
+   if(!compressed.has(file))compressed.set(file,gzip(fs.readFileSync(file),{level:5}))
+   res.writeHead(200,{'Content-Type':types[path.extname(file)],'Content-Encoding':'gzip','Vary':'Accept-Encoding','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
+   return res.end(compressed.get(file))
+ }
+ res.writeHead(200,{'Vary':'Accept-Encoding','Content-Type':types[path.extname(file)],'X-Content-Type-Options':'nosniff','Cache-Control':route==='/max-cat.webp'?'public, max-age=86400':'no-cache'})
  fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res)
 }).listen(process.env.PORT||10000)
 

@@ -1,0 +1,33 @@
+.extrashelf{width:min(89%,1250px);margin:24px auto;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;font-size:14px}
+.extrashelf a,.extrashelf button,.jump,.job select{display:inline-flex;align-items:center;gap:8px;padding:9px 15px;border-radius:22px;border:1px solid #aa846940;background:#ffffffa8;font-weight:750;transition:.24s}
+.extrashelf :is(a,button):hover,.jump:hover{background:#ffdfc5;color:#2d1f16;transform:translateY(-2px)}
+.topbar{justify-content:flex-end;margin:12px auto 0}
+#scheme{font:23px/1 Arial;width:40px;height:40px;justify-content:center;padding:0}
+.paths{margin:-12px auto 32px}
+#lookup{padding:18px 24px 32px;max-height:80dvh}
+#lookup form{padding:0;text-align:right}
+#lookup input{width:100%;border:1px solid #ad876854;border-radius:16px;background:white;padding:14px;font-size:17px}
+#hits>*{display:block;width:100%;text-align:left;padding:12px 4px;border-bottom:1px solid #846d5826}
+#hits small{margin:0;color:#a33d12}
+#hits a:hover,#hits button:hover{color:#d34b10}
+.daily,.job{padding:20px;margin:12px 0;border-radius:22px;background:#fff2e5;overflow-wrap:anywhere}
+.job{background:white;border:1px solid #af82542e}
+.job a{font-weight:bold;color:#a33d12}
+.job label{display:inline-flex;align-items:center;gap:5px;margin:5px}
+.job select{padding:7px}
+.job p{margin:10px 0}
+.compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr));gap:14px}
+.gift{text-align:center}.gift img,.gift p{margin:10px auto}.gift code{display:block;user-select:all;margin:20px 0}
+footer{gap:16px;font-size:14px}
+html[data-mode=dark]{color-scheme:dark;--plate:#27272c;--paper:#f9f4eb;--line:#ffffff26;--muted:#d0c8bf}
+[data-mode=dark] body{background:radial-gradient(ellipse 75vw 700px at 85% 130px,#3e302c,transparent),#17171b;color:var(--paper)}
+[data-mode=dark] :is(header,footer){border-color:var(--line)}
+[data-mode=dark] :is(p,.story .lead,#hits small,.job a,.story blockquote button,.lessonList strong,#lab .tile small,.tool label,.tool small){color:var(--muted)}
+[data-mode=dark] :is(.step,.lessonBox,.pitch,.panel,.story blockquote,.job,.jump,.daily,.extrashelf a,.extrashelf button,dialog,dialog form,nav.open,header details div,#lookup input,.job select,.lessonList summary,.lessonList a,#mur #options>*,#mur #steps>button,#mur #steps a,#lab .tile,#lab .tile:has(.copy),#lab input,#lab select,#lab button,#lab .tabs a,.tool textarea,.tool select,.tool input,.tool .panel,.related,.tool .grid2>div){background:var(--plate);color:var(--paper);border-color:var(--line);box-shadow:none}
+[data-mode=dark] :is(.btn:not(.orange),#lab .tabs a.active,.extrashelf button:hover,.extrashelf a:hover,header details a:hover,header details [aria-current]){background:#ffe5cb;color:#261c15}
+[data-mode=dark] :is(.card,.tag,.mrow a,#lab .tile button.star:hover,#lab .tile button.star[aria-pressed=true]){color:#211d19}
+[data-mode=dark] .panel:before,[data-mode=dark] .lessonBox:before,[data-mode=dark] .pitch:before{opacity:.13}
+[data-mode=dark] #lab .tile button.star{color:#ffad70}
+[data-mode=dark] #lab .tile button.star[aria-pressed=true]{color:#fff;background:#a44217}
+[data-mode=dark] .mag p{color:#c3d3e6}
+@media(max-width:760px){.topbar{justify-content:space-between;margin-bottom:0}.hero{padding-top:24px}.paths{margin-top:0}.extrashelf{gap:7px;font-size:13px}.job{padding:15px}#lookup{padding:12px 16px}.more h1{overflow-wrap:anywhere}}

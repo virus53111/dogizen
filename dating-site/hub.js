@@ -126,11 +126,15 @@ exports.setup=write=>{
  const prefix=code==='ru'?'/':'/'+code+'/'
  write(prefix+'app.webmanifest',JSON.stringify({name:'murdilimax',short_name:'murdilimax',id:'/',lang:code,start_url:prefix+'tools/',scope:'/',display:'standalone',background_color:'#faf9f6',theme_color:'#ff632d',icons:[192,512].map(size=>({src:'/mur'+size+'.png',sizes:size+'x'+size,type:'image/png'}))}))
  }
- write('sw.js',`const cacheName='mur-tools-v1'
-self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(['/', '/tools/', '/max-cat.webp','/mur192.png','/mur512.png'])).then(()=>self.skipWaiting())))
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()))
+ write('sw.js',`const cacheName='mur-tools-v2'
+self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(['/', '/tools/','/more.css','/more-client.js', '/max-cat.webp','/mur192.png','/mur512.png'])).then(()=>self.skipWaiting())))
+self.addEventListener('activate',event=>event.waitUntil(Promise.all([caches.delete('mur-tools-v1'),self.clients.claim()])))
 self.addEventListener('fetch',event=>{
  const req=event.request,u=new URL(req.url)
+ if(req.method==='GET'&&u.origin===location.origin&&['/more.css','/more-client.js','/max-cat.webp','/mur192.png','/mur512.png'].includes(u.pathname)){
+ event.respondWith(fetch(req).catch(()=>caches.match(req)))
+ return
+ }
  if(req.method!=='GET'||u.origin!==location.origin||req.mode!=='navigate'||u.search)return
  event.respondWith((async()=>{
  const cache=await caches.open(cacheName)

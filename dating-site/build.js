@@ -1,13 +1,13 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert')
 const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8').replace(/\r/g,'')
-const design=require('./design')
+const more=require('./more')
 const base=read('index.html')
 const langs=read('languages.txt').trim().split(/\n\s*\n/).map(x=>x.split('\n').map(l=>l.split('|')))
 const origin='https://murdilimax.com'
 const hub=require('./hub')
 const extras=require('./extras')
 
-const slugs=['','budget/','prompts/','email/','week/','generator/','website/','freelance/','downloads/','shop/','course/','automation/','funnel/','sell-prompts/','magnitude/','tools/']
+const slugs=['','budget/','prompts/','email/','week/','generator/','website/','freelance/','downloads/','shop/','course/','automation/','funnel/','sell-prompts/','magnitude/','tools/','earn/','compare/','chatgpt/','grok/','gemini/','perplexity/','privacy/','donate/']
 const keys=['','budget','ideas','letters','week']
 const route=(code,i)=>(code==='ru'?'/':'/'+code+'/')+slugs[i]
 const urls=[]
@@ -428,9 +428,9 @@ for(const rows of langs){
  const cards=[1,2,3,4].map(j=>`<a class="card" href="${url(j)}"><span class="row">0${j} / ${cat[j]} <b>↗</b></span><h3>${rows[j][0]}</h3></a>`).join('\n')
  const foot=`<footer>${logo.replace('#top',root)}<a href="${root}#articles">${articles}</a><a href="${root}#free">${free}</a><a href="#top" aria-label="${home}">↑</a></footer>`
  const g=labels[code]; assert.equal(g.length,22,code)
- for(let i=0;i<16;i++){
+ for(let i=0;i<24;i++){
  const sales=salesPage(courses[code],i,code,url,affiliate,g)
- const [title,desc]=i===15?[hub.dict[code].ui[0]+' · '+hub.dict[code].ui[1],hub.dict[code].ui.slice(1,6).join(' · ')]:i===14?['Magnitude · '+extras.words[code][0],extras.words[code][1]]:i>=6?courses[code][i-5]:i===5?g.slice(1):i?rows[i]:[headline,description]
+ const [title,desc]=i>=16?more.meta(code,i):i===15?[hub.dict[code].ui[0]+' · '+hub.dict[code].ui[1],hub.dict[code].ui.slice(1,6).join(' · ')]:i===14?['Magnitude · '+extras.words[code][0],extras.words[code][1]]:i>=6?courses[code][i-5]:i===5?g.slice(1):i?rows[i]:[headline,description]
  const canonical=origin+url(i)
  urls.push(canonical)
  const alternate=langs.map(([[k]])=>`<link rel="alternate" hreflang="${k}" href="${origin+route(k,i)}">`).join('\n')
@@ -466,7 +466,8 @@ ${alternate}
  box.append(button);
  });
  </script></body></html>`
- if(i===15){html=head+hub.page(code,url,g)+sales.cta+foot+scripts}
+ if(i>=16){html=head+more.page(code,i,url,g)+sales.cta+foot+scripts}
+ else if(i===15){html=head+hub.page(code,url,g)+sales.cta+foot+scripts}
  else if(i===14){html=head+extras.page(code,url,g)+sales.cta+foot+scripts}
  else if(i>=6){html=head+sales.story+foot+scripts}
  else if(i===5){html=head+promptTool(g,[wallet,mail,week,g[15],g[16]],copy,done)+foot+scripts}
@@ -508,10 +509,10 @@ ${alternate}
  else if(i<5)html=html.replace('<aside class="related">',sales.cta+'<aside class="related">')
  assert.equal((html.match(/data-source="/g)||[]).length,2,canonical)
  if(i!==5)assert(html.includes('href="'+url(5)+'"'),canonical)
- write(url(i)+'index.html',hub.mount(extras.enhance(html,code,url,i,courses[code],sales,g),code,url,i).replace('</head>',()=>design+'</head>'))
+ write(url(i)+'index.html',more.decorate(hub.mount(extras.enhance(html,code,url,i,courses[code],sales,g),code,url,i),code,i,url,rows,courses[code]))
  }
 }
-assert.equal(new Set(urls).size,144)
+assert.equal(new Set(urls).size,216)
 write('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+urls.map(u=>'<url><loc>'+u+'</loc></url>').join('\n')+'\n</urlset>')
 console.log(urls.length,'pages built')
 
@@ -522,3 +523,6 @@ console.log(urls.length,'pages built')
 
 
 write('ceadb504fa974ea7810c53efc687091e.txt','ceadb504fa974ea7810c53efc687091e')
+
+more.finish(write)
+write('more.css',require('./design').replace(/^<style[^>]*>|<\/style>$/g,'')+'\n'+read('more.css'))
