@@ -3,7 +3,7 @@ const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8').replace(/\r/g
 const base=read('index.html')
 const langs=read('languages.txt').trim().split(/\n\s*\n/).map(x=>x.split('\n').map(l=>l.split('|')))
 const origin='https://murdilimax.com'
-const slugs=['','budget/','prompts/','email/','week/']
+const slugs=['','budget/','prompts/','email/','week/','generator/']
 const keys=['','budget','ideas','letters','week']
 const route=(code,i)=>(code==='ru'?'/':'/'+code+'/')+slugs[i]
 const urls=[]
@@ -43,6 +43,284 @@ write('max.jpg',fs.readFileSync(path.join(__dirname,'max.jpg')))
 write('robots.txt','User-agent: *\nAllow: /\nSitemap: '+origin+'/sitemap.xml\n')
 const affiliate=base.match(/href="(https:\/\/systeme.io\/ru\?sa=[^"]+)"/)[1]
 const logo=base.match(/<a class="logo".*?<\/a>/)[0]
+const labels={
+  "ru": [
+    "ru",
+    "Генератор промптов",
+    "Бесплатно составьте запрос для ChatGPT, Grok или Gemini. Выберите задачу и добавьте детали. Готовый текст обновится сразу.",
+    "Задача",
+    "Ваши пожелания",
+    "Пример",
+    "Очистить",
+    "Готовый промпт",
+    "Текст остаётся в браузере. Вставьте результат в выбранный чат.",
+    "Если данных не хватает, сначала задай до трёх вопросов. Не выдумывай факты. Ответь по-русски.",
+    "Составь бюджет на указанный период. Раздели обязательные расходы и резерв, покажи остаток и расчёт дневного лимита в таблице.",
+    "Напиши вежливое письмо клиенту. Дай тему, короткий текст и один конкретный вопрос в конце. Не обещай ничего сверх указанных условий.",
+    "Составь реалистичный план недели по дням. Укажи длительность задач, оставь запас и отдельно перечисли, что стоит перенести.",
+    "Придумай меню из доступных продуктов. Дай рецепты с количеством порций, временем приготовления и общим списком покупок.",
+    "Объясни тему простыми словами. Приведи бытовой пример и три вопроса для самопроверки.",
+    "Меню",
+    "Объяснить тему",
+    "На 14 дней есть 500 €. За жильё нужно отдать 200 €, хочу оставить 50 € в запасе.",
+    "Нужно перенести сдачу макета со среды на пятницу. Сегодня могу прислать эскиз.",
+    "К пятнице нужно подготовить доклад. Есть час утром каждый будний день.",
+    "Три ужина на двоих из риса, овощей и яиц. До 25 минут на блюдо.",
+    "Как работает облачное хранилище? Объясни новичку."
+  ],
+  "en": [
+    "en",
+    "Prompt generator",
+    "Create a free prompt for ChatGPT, Grok or Gemini. Choose a task and add details to see your prompt update instantly.",
+    "Task",
+    "Your details",
+    "Example",
+    "Clear",
+    "Your prompt",
+    "Your text stays in this browser. Paste the result into your preferred chat.",
+    "If information is missing, ask up to three questions first. Do not invent facts. Answer in English.",
+    "Build a budget for the specified period. Separate fixed expenses and reserves. Show the balance and daily limit calculation in a table.",
+    "Draft a polite client email with a subject, a short message and one closing question. Make no extra promises.",
+    "Plan the week day by day. Estimate durations, allow buffer time and list tasks to postpone.",
+    "Plan meals using available ingredients. Include recipes, servings, cooking times and a combined shopping list.",
+    "Explain the topic in simple terms. Give an everyday example and three self-test questions.",
+    "Meal plan",
+    "Explain a topic",
+    "I have $500 for 14 days. Rent is $200 and I want to save $50.",
+    "Move delivery from Wednesday to Friday. I can send a sketch today.",
+    "A talk is due Friday. I have an hour each weekday morning.",
+    "Three dinners for two with rice, vegetables and eggs. Up to 25 minutes each.",
+    "How does cloud storage work? Explain it to a beginner."
+  ],
+  "lv": [
+    "lv",
+    "Vaicājumu ģenerators",
+    "Bezmaksas rīks ChatGPT, Grok un Gemini vaicājumiem. Izvēlies uzdevumu un pievieno detaļas. Teksts mainīsies uzreiz.",
+    "Uzdevums",
+    "Tavas vēlmes",
+    "Piemērs",
+    "Notīrīt",
+    "Gatavais vaicājums",
+    "Teksts paliek pārlūkā. Ielīmē rezultātu izvēlētajā tērzētavā.",
+    "Ja trūkst datu, vispirms uzdod līdz trim jautājumiem. Neizdomā faktus. Atbildi latviski.",
+    "Izveido budžetu norādītajam periodam. Nodali obligātos izdevumus un rezervi. Tabulā parādi atlikumu un dienas limita aprēķinu.",
+    "Uzraksti pieklājīgu e-pastu klientam ar tematu, īsu tekstu un vienu jautājumu noslēgumā. Nesoli neko papildus.",
+    "Saplāno nedēļu pa dienām. Norādi darbu ilgumu, atstāj laika rezervi un uzskaiti atliekamos darbus.",
+    "Izplāno maltītes no pieejamajiem produktiem. Pievieno receptes, porciju skaitu, gatavošanas laiku un kopīgu iepirkumu sarakstu.",
+    "Izskaidro tēmu vienkārši. Sniedz ikdienas piemēru un trīs pašpārbaudes jautājumus.",
+    "Ēdienkarte",
+    "Izskaidrot tēmu",
+    "Man ir 500 € uz 14 dienām. Īre ir 200 €, rezervei gribu atstāt 50 €.",
+    "Pārcelt termiņu no trešdienas uz piektdienu. Skici varu nosūtīt šodien.",
+    "Līdz piektdienai jāsagatavo runa. Katru darba dienas rītu man ir stunda.",
+    "Trīs vakariņas diviem no rīsiem, dārzeņiem un olām. Līdz 25 minūtēm katrai.",
+    "Kā darbojas mākoņkrātuve? Izskaidro iesācējam."
+  ],
+  "lt": [
+    "lt",
+    "Užklausų generatorius",
+    "Nemokamai sukurkite užklausą „ChatGPT“, „Grok“ ar „Gemini“. Pasirinkite užduotį ir įrašykite detales. Tekstas atsinaujins iškart.",
+    "Užduotis",
+    "Jūsų pageidavimai",
+    "Pavyzdys",
+    "Išvalyti",
+    "Parengta užklausa",
+    "Tekstas lieka naršyklėje. Įklijuokite rezultatą į pasirinktą pokalbį.",
+    "Jei trūksta duomenų, pirmiausia užduok iki trijų klausimų. Neišgalvok faktų. Atsakyk lietuviškai.",
+    "Sudaryk nurodyto laikotarpio biudžetą. Atskirk privalomas išlaidas ir rezervą. Lentelėje parodyk likutį ir dienos ribos skaičiavimą.",
+    "Parašyk mandagų laišką klientui. Pateik temą, trumpą tekstą ir vieną klausimą pabaigoje. Nežadėk nieko papildomai.",
+    "Suplanuok savaitę dienomis. Nurodyk darbų trukmę, palik laiko atsargą ir išvardyk atidėtinus darbus.",
+    "Sudaryk valgiaraštį iš turimų produktų. Pateik receptus, porcijas, gaminimo laiką ir bendrą pirkinių sąrašą.",
+    "Paaiškink temą paprastai. Pateik kasdienį pavyzdį ir tris savikontrolės klausimus.",
+    "Valgiaraštis",
+    "Paaiškinti temą",
+    "Turiu 500 € 14 dienų. Nuoma 200 €, noriu atidėti 50 €.",
+    "Terminą perkelti iš trečiadienio į penktadienį. Eskizą galiu atsiųsti šiandien.",
+    "Iki penktadienio reikia parengti kalbą. Kasdien darbo dienomis ryte turiu valandą.",
+    "Trys vakarienės dviem iš ryžių, daržovių ir kiaušinių. Iki 25 minučių kiekvienai.",
+    "Kaip veikia debesijos saugykla? Paaiškink pradedančiajam."
+  ],
+  "et": [
+    "et",
+    "Päringugeneraator",
+    "Koosta tasuta päring ChatGPT, Groki või Gemini jaoks. Vali ülesanne ja lisa üksikasjad. Tekst uueneb kohe.",
+    "Ülesanne",
+    "Sinu soovid",
+    "Näide",
+    "Tühjenda",
+    "Valmis päring",
+    "Tekst jääb brauserisse. Kleebi tulemus valitud vestlusse.",
+    "Kui andmeid napib, esita esmalt kuni kolm küsimust. Ära mõtle fakte välja. Vasta eesti keeles.",
+    "Koosta antud perioodi eelarve. Eralda püsikulud ja varu. Näita tabelis jääki ja päevalimiidi arvutust.",
+    "Kirjuta kliendile viisakas e-kiri. Lisa teema, lühike tekst ja lõppu üks küsimus. Ära anna lisalubadusi.",
+    "Planeeri nädal päevade kaupa. Hinda tööde kestust, jäta varuaega ja loetle edasi lükatavad tööd.",
+    "Koosta menüü olemasolevatest toiduainetest. Lisa retseptid, portsjonid, valmistusaeg ja ühine ostunimekiri.",
+    "Selgita teemat lihtsalt. Too argine näide ja kolm enesekontrolli küsimust.",
+    "Menüü",
+    "Selgita teemat",
+    "Mul on 14 päevaks 500 €. Üür on 200 €, varuks tahan jätta 50 €.",
+    "Tõsta tähtaeg kolmapäevalt reedele. Visandi saan saata täna.",
+    "Reedeks on vaja kõnet. Igal tööpäeva hommikul on mul tund aega.",
+    "Kolm õhtusööki kahele riisist, köögiviljadest ja munadest. Kuni 25 minutit korraga.",
+    "Kuidas töötab pilvesalvestus? Selgita algajale."
+  ],
+  "de": [
+    "de",
+    "Prompt-Generator",
+    "Erstelle kostenlos einen Prompt für ChatGPT, Grok oder Gemini. Wähle eine Aufgabe und ergänze Details. Der Text aktualisiert sich sofort.",
+    "Aufgabe",
+    "Deine Wünsche",
+    "Beispiel",
+    "Leeren",
+    "Dein Prompt",
+    "Dein Text bleibt im Browser. Füge das Ergebnis in den Chat deiner Wahl ein.",
+    "Falls Angaben fehlen, stelle zuerst bis zu drei Fragen. Erfinde keine Fakten. Antworte auf Deutsch.",
+    "Erstelle ein Budget für den genannten Zeitraum. Trenne Fixkosten und Rücklagen. Zeige Restbetrag und Berechnung des Tageslimits in einer Tabelle.",
+    "Schreibe eine höfliche Kundenmail mit Betreff, kurzem Text und einer abschließenden Frage. Mache keine zusätzlichen Zusagen.",
+    "Plane die Woche tageweise. Schätze die Dauer, lasse Puffer und liste auf, was warten kann.",
+    "Plane Mahlzeiten mit den vorhandenen Zutaten. Gib Rezepte, Portionen, Kochzeiten und eine gemeinsame Einkaufsliste an.",
+    "Erkläre das Thema einfach. Gib ein Alltagsbeispiel und drei Fragen zum Selbsttest.",
+    "Speiseplan",
+    "Thema erklären",
+    "500 € für 14 Tage. Die Miete beträgt 200 €, ich möchte 50 € zurücklegen.",
+    "Abgabe von Mittwoch auf Freitag verschieben. Heute kann ich eine Skizze schicken.",
+    "Bis Freitag brauche ich einen Vortrag. Werktags habe ich morgens eine Stunde.",
+    "Drei Abendessen für zwei mit Reis, Gemüse und Eiern. Jeweils maximal 25 Minuten.",
+    "Wie funktioniert ein Cloudspeicher? Erkläre es für Anfänger."
+  ],
+  "fr": [
+    "fr",
+    "Générateur de prompts",
+    "Créez gratuitement une consigne pour ChatGPT, Grok ou Gemini. Choisissez une tâche et ajoutez vos précisions. Le texte évolue en direct.",
+    "Tâche",
+    "Vos précisions",
+    "Exemple",
+    "Effacer",
+    "Votre prompt",
+    "Le texte reste dans votre navigateur. Collez le résultat dans la conversation de votre choix.",
+    "Si des informations manquent, pose d’abord trois questions au maximum. N’invente rien. Réponds en français.",
+    "Établis un budget pour la période indiquée. Sépare les charges et la réserve. Présente le solde et le calcul du plafond quotidien dans un tableau.",
+    "Rédige un e-mail courtois à un client avec un objet, un texte bref et une question finale. Ne fais aucune promesse supplémentaire.",
+    "Organise la semaine jour par jour. Estime les durées, garde une marge et liste les tâches à reporter.",
+    "Prépare un menu avec les ingrédients disponibles. Donne les recettes, les portions, les temps de préparation et une liste de courses commune.",
+    "Explique le sujet simplement. Donne un exemple du quotidien et trois questions pour vérifier ma compréhension.",
+    "Menu",
+    "Expliquer un sujet",
+    "J’ai 500 € pour 14 jours. Loyer de 200 €, réserve souhaitée de 50 €.",
+    "Reporter la livraison de mercredi à vendredi. Je peux envoyer un croquis aujourd’hui.",
+    "Je dois préparer un exposé pour vendredi. J’ai une heure chaque matin en semaine.",
+    "Trois dîners pour deux avec du riz, des légumes et des œufs. Maximum 25 minutes par repas.",
+    "Comment fonctionne le stockage en ligne ? Explique-le à un débutant."
+  ],
+  "es": [
+    "es",
+    "Generador de prompts",
+    "Crea gratis una petición para ChatGPT, Grok o Gemini. Elige una tarea y añade detalles. El texto se actualiza al instante.",
+    "Tarea",
+    "Tus indicaciones",
+    "Ejemplo",
+    "Borrar",
+    "Tu prompt",
+    "El texto se queda en el navegador. Pega el resultado en el chat que prefieras.",
+    "Si faltan datos, haz primero hasta tres preguntas. No inventes hechos. Responde en español.",
+    "Prepara un presupuesto para el período indicado. Separa los gastos fijos y la reserva. Muestra el saldo y el cálculo del límite diario en una tabla.",
+    "Redacta un correo amable para un cliente con asunto, un mensaje breve y una pregunta final. No hagas promesas adicionales.",
+    "Organiza la semana por días. Calcula la duración de las tareas, deja margen e indica qué se puede aplazar.",
+    "Crea un menú con los ingredientes disponibles. Incluye recetas, raciones, tiempos de preparación y una lista de compras conjunta.",
+    "Explica el tema con palabras sencillas. Da un ejemplo cotidiano y tres preguntas de autoevaluación.",
+    "Menú",
+    "Explicar un tema",
+    "Tengo 500 € para 14 días. El alquiler es de 200 € y quiero reservar 50 €.",
+    "Pasar la entrega del miércoles al viernes. Hoy puedo enviar un boceto.",
+    "Tengo que preparar una charla para el viernes. Dispongo de una hora cada mañana de lunes a viernes.",
+    "Tres cenas para dos con arroz, verduras y huevos. Máximo 25 minutos por cena.",
+    "¿Cómo funciona el almacenamiento en la nube? Explícalo para principiantes."
+  ],
+  "hi": [
+    "hi",
+    "प्रॉम्प्ट जनरेटर",
+    "ChatGPT, Grok या Gemini के लिए मुफ़्त प्रॉम्प्ट बनाएँ। काम चुनें और अपनी ज़रूरत लिखें। तैयार प्रॉम्प्ट तुरंत बदल जाएगा।",
+    "काम",
+    "आपकी ज़रूरत",
+    "उदाहरण",
+    "साफ़ करें",
+    "आपका प्रॉम्प्ट",
+    "आपका टेक्स्ट ब्राउज़र में रहता है। नतीजा अपनी पसंद की चैट में पेस्ट करें।",
+    "जानकारी कम हो तो पहले तीन तक सवाल पूछो। तथ्य मत गढ़ो। हिन्दी में जवाब दो।",
+    "दी गई अवधि का बजट बनाओ। ज़रूरी खर्च और बचत अलग रखो। बची रकम और रोज़ की सीमा का हिसाब तालिका में दिखाओ।",
+    "ग्राहक को विनम्र ईमेल लिखो। विषय, छोटा संदेश और अंत में एक सवाल दो। कोई अतिरिक्त वादा मत करो।",
+    "हफ़्ते की दिनवार योजना बनाओ। हर काम का समय बताओ, कुछ समय खाली रखो और टाले जा सकने वाले काम लिखो।",
+    "उपलब्ध सामग्री से मेन्यू बनाओ। विधि, लोगों की संख्या, समय और एक संयुक्त खरीदारी सूची दो।",
+    "विषय को आसान भाषा में समझाओ। रोज़मर्रा का एक उदाहरण और अभ्यास के लिए तीन सवाल दो।",
+    "मेन्यू",
+    "विषय समझाएँ",
+    "14 दिनों के लिए ₹10,000 हैं। किराया ₹4,000 है और ₹1,000 बचाने हैं।",
+    "डिज़ाइन बुधवार की जगह शुक्रवार को देना है। आज स्केच भेज सकता हूँ।",
+    "शुक्रवार तक भाषण तैयार करना है। हर कार्यदिवस सुबह एक घंटा है।",
+    "दो लोगों के लिए चावल, सब्ज़ियों और अंडों से तीन रातों का खाना। हर बार 25 मिनट तक।",
+    "क्लाउड स्टोरेज कैसे काम करता है? शुरुआत से समझाओ।"
+  ]
+}
+function promptTool(g,choices,copy,done){
+ const [,title,desc,task,details,example,clear,result,hint]=g
+ return `<main class="tool">
+ <style>
+ .tool{max-width:1120px;padding:52px 0 75px}
+ .tool h1{font-size:clamp(36px,6vw,80px);letter-spacing:-.065em;line-height:1.13;margin:15px 0}
+ .tool>p{max-width:68ch;margin-bottom:32px}
+ .tool .grid2{align-items:stretch}
+ .tool .panel{background:white;box-shadow:0 12px 45px #37230b08;border:1px solid #eeeae3;padding:clamp(20px,3vw,38px)}
+ .tool label,.tool h2{display:block;font-weight:800;font-size:20px;letter-spacing:-.03em;margin:0 0 12px}
+ .tool select,.tool textarea{display:block;width:100%;border-radius:16px;background:#faf9f6;border:1px solid #dbd9d3;padding:15px;font:inherit;color:#20201f;margin-bottom:22px}
+ .tool textarea{resize:vertical;min-height:145px;margin-bottom:14px}
+ .tool :focus-visible{outline:3px solid #ff732d;outline-offset:3px}
+ .tool .dark{display:flex;flex-direction:column;background:radial-gradient(ellipse at 100% 0%,#51301f,transparent 58%),#201f1d;color:white}
+ .tool .dark .row{margin-bottom:20px;gap:12px}
+ .tool h2{margin:0}
+ .tool output{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;flex:1;margin-bottom:28px}
+ .tool .dark small{color:#d8d5cf}
+ .tool .dark svg{color:#ff6722;width:38px;height:38px}
+ .tool .row{gap:14px}
+ .tool .simple{border:0;text-decoration:underline;text-underline-offset:4px}
+ .tool .btn{font-size:16px;padding:14px 20px}
+ @media(max-width:760px){.tool{padding-top:32px}.tool .btn{font-size:14px}}
+ </style>
+ <div class="eyebrow">ChatGPT · Grok · Gemini</div>
+ <h1>${title}<em>.</em></h1><p>${desc}</p>
+ <div class="grid2"><div class="panel">
+ <label for="job"><em>01</em> &nbsp;${task}</label>
+ <select id="job">${choices.map((c,k)=>`<option value="${k}">${c}</option>`).join('')}</select>
+ <label for="notes"><em>02</em> &nbsp;${details}</label>
+ <textarea id="notes" maxlength="2400" rows="5" autocomplete="off" placeholder="${esc(g[17])}"></textarea>
+ <div class="row"><button id="sampleText" class="btn">+ ${example}</button><button id="erase" class="simple">${clear}</button></div>
+ </div><div class="panel dark"><div class="row"><h2>${result}</h2><svg viewBox="0 0 40 40"><use href="#sun"/></svg></div>
+ <output id="ready" for="job notes" aria-live="off">${g[10]} ${g[9]}</output>
+ <button class="btn orange" id="copyText" aria-live="polite">${copy}</button><small>${hint}</small>
+ </div></div></main>
+ <script>
+ (()=>{
+ const find=id=>document.getElementById(id)
+ const jobs=${JSON.stringify(g.slice(10,15))},examples=${JSON.stringify(g.slice(17))}
+ const pick=find('job'),notes=find('notes'),out=find('ready'),button=find('copyText')
+ const refresh=()=>{
+   notes.placeholder=examples[pick.selectedIndex]
+   out.textContent=[jobs[pick.selectedIndex],notes.value.trim(),${JSON.stringify(g[9])}].filter(Boolean).join('\\n\\n')
+   button.textContent=${JSON.stringify(copy)}
+ }
+ pick.onchange=()=>{if(examples.includes(notes.value))notes.value='';refresh()}
+ notes.oninput=refresh
+ find('sampleText').onclick=()=>{notes.value=examples[pick.selectedIndex];refresh();notes.focus()}
+ find('erase').onclick=()=>{notes.value='';refresh();notes.focus()}
+ button.onclick=async()=>{
+   const value=out.textContent
+   try{await navigator.clipboard.writeText(value);if(value===out.textContent)button.textContent=${JSON.stringify(done)}+' ✓'}
+   catch{window.prompt(${JSON.stringify(copy)},value)}
+ }
+ refresh()
+ })()
+ </script>`
+}
+
 for(const rows of langs){
  const [code,name,headline,description,articles,free,wallet,mail,week,money,time,job,balance,copy,done,next,home]=rows[0]
  const ru=code==='ru'
@@ -54,13 +332,14 @@ for(const rows of langs){
  const prompts=ru?[]:rows[2].slice(3,-1)
  const cards=[1,2,3,4].map(j=>`<a class="card" href="${url(j)}"><span class="row">0${j} / ${cat[j]} <b>↗</b></span><h3>${rows[j][0]}</h3></a>`).join('\n')
  const foot=`<footer>${logo.replace('#top',root)}<a href="${root}#articles">${articles}</a><a href="${root}#free">${free}</a><a href="#top" aria-label="${home}">↑</a></footer>`
- for(let i=0;i<5;i++){
- const [title,desc]=i?rows[i]:[headline,description]
+ const g=labels[code]; assert.equal(g.length,22,code)
+ for(let i=0;i<6;i++){
+ const [title,desc]=i===5?g.slice(1):i?rows[i]:[headline,description]
  const canonical=origin+url(i)
  urls.push(canonical)
  const alternate=langs.map(([[k]])=>`<link rel="alternate" hreflang="${k}" href="${origin+route(k,i)}">`).join('\n')
  const picker=`<details><summary>◎ ${code.toUpperCase()} ⌄</summary><div>${langs.map(([[k,n]])=>`<a href="${route(k,i)}" lang="${k}" hreflang="${k}" ${code===k?'aria-current="page"':''}>${n}</a>`).join('')}</div></details>`
- const schema={'@context':'https://schema.org','@type':i?'Article':'WebSite',url:canonical,inLanguage:code,name:i?title:'murdilimax',description:desc,image:origin+'/max.jpg',...(i?{headline:title,author:{'@type':'Organization',name:'murdilimax',url:origin+'/'}}:{})}
+ const schema={'@context':'https://schema.org','@type':i===5?'WebPage':i?'Article':'WebSite',url:canonical,inLanguage:code,name:i?title:'murdilimax',description:desc,image:origin+'/max.jpg',...(i&&i!==5?{headline:title,author:{'@type':'Organization',name:'murdilimax',url:origin+'/'}}:{})}
  const meta=`<title>${title} | murdilimax</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${canonical}">
@@ -68,7 +347,7 @@ ${alternate}
 <link rel="alternate" hreflang="x-default" href="${origin+route('ru',i)}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="robots" content="index,follow,max-image-preview:large">
-<meta property="og:type" content="${i?'article':'website'}">
+<meta property="og:type" content="${i&&i!==5?'article':'website'}">
 <meta property="og:site_name" content="murdilimax">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
@@ -91,7 +370,8 @@ ${alternate}
  box.append(button);
  });
  </script></body></html>`
- if(i){
+ if(i===5){html=head+promptTool(g,[wallet,mail,week,g[15],g[16]],copy,done)+foot+scripts}
+ else if(i){
  const body=ru?base.split('<template id="'+keys[i]+'">')[1].split('</template>')[0]:`<p>${rows[i][2]}</p>${rows[i].slice(3,-1).map((q,k)=>`<blockquote>${i===2?(k+1)+'. ':''}${q}</blockquote>`).join('\n')}<p>${rows[i].at(-1)}</p>`
  html=head+`<main><article class="story"><div class="row"><a class="simple" href="${root}#articles">← ${articles}</a><div class="eyebrow">${cat[i]}</div></div><h1>${title}</h1><p class="lead">${desc}</p>${body}<aside class="related"><h3>${next}</h3>${[1,2,3,4].filter(j=>j!==i).map(j=>`<a href="${url(j)}">${rows[j][0]} ↗</a>`).join('')}</aside></article></main>`+foot+scripts
  }else if(ru){
@@ -112,12 +392,19 @@ ${alternate}
  assert.equal(html.match(/hreflang="x-default"/g)?.length,1)
  if(i===2)assert.equal(html.match(/<blockquote>/g).length,15)
  assert(!html.includes('>undefined<'))
+ if(i===0){
+   html=html.replace(/<a class="btn orange" href="#articles">.*?<\/a><a class="simple" href="#how">.*?<\/a>/,'<a class="btn orange" href="'+url(5)+'">'+g[1]+' ↗</a><a class="simple" href="#articles">'+articles+' ↓</a>')
+ }else if(i<5){
+   html=html.replace('<aside class="related">','<a class="btn orange" href="'+url(5)+'">'+g[1]+' ↗</a><aside class="related">')
+ }
+ if(i!==5)assert(html.includes('href="'+url(5)+'"'),canonical)
  write(url(i)+'index.html',html)
  }
 }
-assert.equal(new Set(urls).size,45)
+assert.equal(new Set(urls).size,54)
 write('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+urls.map(u=>'<url><loc>'+u+'</loc></url>').join('\n')+'\n</urlset>')
 console.log(urls.length,'pages built')
+
 
 
 
