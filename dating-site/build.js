@@ -1,5 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert')
 const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8').replace(/\r/g,'')
+const design=require('./design')
 const base=read('index.html')
 const langs=read('languages.txt').trim().split(/\n\s*\n/).map(x=>x.split('\n').map(l=>l.split('|')))
 const origin='https://murdilimax.com'
@@ -507,7 +508,7 @@ ${alternate}
  else if(i<5)html=html.replace('<aside class="related">',sales.cta+'<aside class="related">')
  assert.equal((html.match(/data-source="/g)||[]).length,2,canonical)
  if(i!==5)assert(html.includes('href="'+url(5)+'"'),canonical)
- write(url(i)+'index.html',hub.mount(extras.enhance(html,code,url,i,courses[code],sales,g),code,url,i))
+ write(url(i)+'index.html',hub.mount(extras.enhance(html,code,url,i,courses[code],sales,g),code,url,i).replace('</head>',()=>design+'</head>'))
  }
 }
 assert.equal(new Set(urls).size,144)
