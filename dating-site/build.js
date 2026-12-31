@@ -3,7 +3,7 @@ const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8').replace(/\r/g
 const base=read('index.html')
 const langs=read('languages.txt').trim().split(/\n\s*\n/).map(x=>x.split('\n').map(l=>l.split('|')))
 const origin='https://murdilimax.com'
-const slugs=['','budget/','prompts/','email/','week/','generator/']
+const slugs=['','budget/','prompts/','email/','week/','generator/','website/','freelance/','downloads/','shop/','course/','automation/','funnel/','sell-prompts/']
 const keys=['','budget','ideas','letters','week']
 const route=(code,i)=>(code==='ru'?'/':'/'+code+'/')+slugs[i]
 const urls=[]
@@ -321,6 +321,96 @@ function promptTool(g,choices,copy,done){
  </script>`
 }
 
+const contextRows=`ru|Сделали таблицу бюджета? Покажите пример недели и предложите скачать пустой шаблон.|Поделитесь подборкой запросов через страницу подписки и автоматическое письмо.|Сохраните удачный ответ как шаблон приветственного письма для новых клиентов.|Предложите свой недельный план в обмен на подписку и отправляйте его автоматически.
+en|Preview a week of your budget sheet and offer the blank template for download.|Share your prompt collection through a signup page and an automatic email.|Turn a useful draft into a welcome email for new clients.|Offer your weekly planner on a signup page and send it automatically.
+lv|Parādi vienu budžeta nedēļu un piedāvā lejupielādēt tukšu veidni.|Piedāvā vaicājumus pierakstīšanās lapā un nosūti tos automātiski.|Pārveido melnrakstu par sveiciena vēstuli jaunajiem klientiem.|Pēc pieteikšanās automātiski nosūti nedēļas plānu.
+lt|Parodykite vieną biudžeto savaitę ir pasiūlykite atsisiųsti tuščią šabloną.|Pasiūlykite užklausas registracijos puslapyje ir išsiųskite jas automatiškai.|Paverskite juodraštį sveikinimo laišku naujiems klientams.|Po registracijos automatiškai išsiųskite savaitės planą.
+et|Näita üht eelarvenädalat ja paku tühja malli allalaadimiseks.|Paku päringuid liitumislehel ja saada need automaatselt.|Muuda mustand uute klientide tervituskirjaks.|Saada nädalaplaan pärast liitumist automaatselt.
+de|Zeige eine Budgetwoche und biete die leere Vorlage zum Download an.|Teile deine Prompts über eine Anmeldeseite mit automatischer E-Mail.|Mach aus dem Entwurf eine Willkommensmail für neue Kunden.|Verschicke deinen Wochenplan nach der Anmeldung automatisch.
+fr|Montrez une semaine de budget et proposez le modèle vierge à télécharger.|Partagez vos prompts via une page d’inscription et un e-mail automatique.|Transformez ce brouillon en message de bienvenue pour vos clients.|Envoyez votre planning automatiquement après inscription.
+es|Muestra una semana de presupuesto y ofrece la plantilla vacía para descargar.|Comparte tus prompts con una página de registro y un correo automático.|Convierte el borrador en un correo de bienvenida para clientes nuevos.|Envía tu plan semanal automáticamente tras el registro.
+hi|एक हफ़्ते का बजट दिखाएँ और खाली टेम्पलेट डाउनलोड करने दें।|पंजीकरण पेज और स्वचालित ईमेल से अपने प्रॉम्प्ट साझा करें।|इस मसौदे को नए ग्राहकों के स्वागत ईमेल में बदलें।|पंजीकरण के बाद साप्ताहिक योजना अपने आप भेजें।
+`.trim().split(/\r?\n/).map(x=>x.split("|"))
+const courses=Object.fromEntries(read('course.txt').trim().split(/\n\s*\n/).map(group=>{
+ const data=group.split('\n').map(l=>l.split('|'))
+ assert.equal(data.length,9)
+ assert.equal(data[0].length,14)
+ for(const lesson of data.slice(1))assert.equal(lesson.length,5)
+ return [data[0][0],data]
+}))
+const salesStyle=`<style>
+header .partnerTop{margin:0;display:flex;flex-direction:column;align-items:center;gap:3px;white-space:nowrap}
+.partnerTop small{font-size:11px;color:#68635e;margin:0}
+header .partnerTop .btn{display:flex;font-size:14px;padding:12px 18px}
+.shortLabel{display:none}
+header nav{gap:1.6vw} header .partnerTop small{margin:0} .lessonBox>*{min-width:0}
+.lessonBox,.pitch{background:linear-gradient(120deg,#fff1db,#ffdbbf);padding:clamp(22px,4vw,48px);border-radius:30px}
+.lessonBox{display:grid;grid-template-columns:1fr 1.15fr;gap:32px;align-items:center}
+.lessonBox h2{margin-bottom:20px;font-size:clamp(32px,3.8vw,56px)}
+.lessonBox .lessonList{display:grid;gap:8px;min-width:0}
+.lessonList a,.lessonList summary{display:flex;gap:15px;align-items:center;font-size:16px;line-height:1.4;padding:16px;border-radius:16px;background:#ffffffc9;font-weight:700;white-space:normal;overflow-wrap:anywhere}
+.lessonList a:hover{background:white;transform:translateY(-2px)}
+.lessonList strong{color:#ae3a0c}
+.lessonList details{margin:0;position:static}
+.lessonList details a{margin-top:7px}
+.lessonList summary{border:1px solid #2222;background:transparent;justify-content:space-between}
+.lessonList summary:after{content:'+'}
+.lessonList details[open] summary:after{content:'−'}
+.pitch{margin:34px 0;display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
+.pitch h2,.pitch h3{margin:0;font-size:clamp(24px,3vw,34px);line-height:1.18}
+.pitch p{margin:10px 0 0;font-size:17px;max-width:45ch;color:#44372e}
+.pitch small,.courseNote{color:#634c3b;font-size:12px;margin:8px 0 0}
+.story .pitch .btn,.lessonBox .btn{font-size:16px}
+.story h2{font-size:clamp(24px,2.4vw,32px);margin:32px 0 14px;letter-spacing:-.04em}
+.progressBar{margin:24px 0;display:flex;gap:5px}
+.progressBar span{height:5px;border-radius:6px;flex:1;background:#e6e3df}
+.progressBar .on{background:#ff591d}
+.journey{display:flex;gap:14px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+.journey a{font-size:15px;font-weight:800;text-decoration:underline;text-underline-offset:5px}
+.tool+.pitch{margin:0 auto 64px;max-width:1120px}
+@media(max-width:850px){.lessonBox{grid-template-columns:1fr}.lessonBox .btn{white-space:normal}}
+@media(max-width:760px){header{height:86px;gap:8px}header .partnerTop .btn{font-size:13px;padding:9px 12px}.longLabel{display:none}.shortLabel{display:inline}.partnerTop small{font-size:10px}header .logo{font-size:20px;gap:5px}header .logo svg{width:24px}header details summary{padding:7px 8px}header details div{right:-70px}.lessonList a{font-size:15px}}
+@media(max-width:405px){header .logo svg{display:none}header .logo{font-size:18px}header .partnerTop .btn{padding:8px;font-size:12px}header{width:96%;gap:5px}header details summary{font-size:12px;padding:6px}}
+</style>`
+const tracking=`<script>
+function countPartner(event){
+ if(!event.isTrusted || (event.type==='auxclick' && event.button!==1)) return
+ const link=event.target.closest('a[data-source]')
+ if(!link)return
+ try{navigator.sendBeacon('/events/click/'+link.dataset.source)}catch{}
+}
+document.addEventListener('click',countPartner)
+document.addEventListener('auxclick',countPartner)
+</script>`
+function salesPage(data,i,code,url,affiliate,g){
+ const [[,course,start,notice,heading,pitch,trial,first,exercise,check,next,all,share,free]]=data
+ const source=code+'-'+(slugs[i].replace('/','')||'home')
+ const partner=(position,label,orange=false)=>{
+ const tag=source+'-'+position
+ const href=(code==='ru'?affiliate:affiliate.replace('/ru?','/?'))+'&amp;tk='+tag
+ return `<a href="${href}" data-source="${tag}" class="btn${orange?' orange':''}" target="_blank" rel="sponsored noopener">${label}</a><small class="courseNote">${notice}</small>`
+ }
+ const top=`<div class="partnerTop">${partner('top','<span class="longLabel">'+start+' ↗</span><span class="shortLabel">systeme.io ↗</span>')}</div>`
+ const cta=`<section class="pitch"><div><h3>${i===5?share:i<5?"systeme.io":heading}</h3><p>${i<5?contextRows.find(row=>row[0]===code)[i]:pitch}</p></div><div>${partner('body',trial+' ↗',true)}</div></section>`
+ const item=n=>`<a href="${url(n+5)}"><strong>0${n}</strong> ${data[n][0]} ↗</a>`
+ const index=`<section class="lessonBox" id="business"><div><div class="eyebrow">${free} · 8</div><h2>${course}</h2><p>${pitch}</p>${partner('course',trial+' ↗')}</div><div class="lessonList">${item(1)}<details id="lessons"><summary>${all}</summary>${data.slice(2).map((_,k)=>item(k+2)).join('')}</details></div></section>`
+ let story=''
+ if(i>=6){
+ const n=i-5,[title,lead,step,prompt,test]=data[n]
+ story=`<main><article class="story">
+ <div class="row"><a class="simple" href="${url(0)}#business">← ${course}</a><strong>0${n} / 08</strong></div>
+ <div class="progressBar" aria-hidden="true">${Array.from({length:8},(_,k)=>'<span class="'+(k<n?'on':'')+'"></span>').join('')}</div>
+ <h1>${title}</h1><p class="lead">${lead}</p>
+ <h2>${first}</h2><p>${step}</p>
+ <h2>${exercise}</h2><blockquote>${prompt}</blockquote>
+ <h2>${check}</h2><p>${test}</p>
+ ${cta}
+ <div class="journey"><a href="${url(5)}">${g[1]}</a>${n<8?'<a href="'+url(i+1)+'">'+next+' →</a>':'<a href="'+url(0)+'#business">'+all+' →</a>'}</div>
+ </article></main>`
+ }
+ return {top,cta,index,story,course,partner}
+}
+
 for(const rows of langs){
  const [code,name,headline,description,articles,free,wallet,mail,week,money,time,job,balance,copy,done,next,home]=rows[0]
  const ru=code==='ru'
@@ -333,8 +423,9 @@ for(const rows of langs){
  const cards=[1,2,3,4].map(j=>`<a class="card" href="${url(j)}"><span class="row">0${j} / ${cat[j]} <b>↗</b></span><h3>${rows[j][0]}</h3></a>`).join('\n')
  const foot=`<footer>${logo.replace('#top',root)}<a href="${root}#articles">${articles}</a><a href="${root}#free">${free}</a><a href="#top" aria-label="${home}">↑</a></footer>`
  const g=labels[code]; assert.equal(g.length,22,code)
- for(let i=0;i<6;i++){
- const [title,desc]=i===5?g.slice(1):i?rows[i]:[headline,description]
+ for(let i=0;i<14;i++){
+ const sales=salesPage(courses[code],i,code,url,affiliate,g)
+ const [title,desc]=i>=6?courses[code][i-5]:i===5?g.slice(1):i?rows[i]:[headline,description]
  const canonical=origin+url(i)
  urls.push(canonical)
  const alternate=langs.map(([[k]])=>`<link rel="alternate" hreflang="${k}" href="${origin+route(k,i)}">`).join('\n')
@@ -370,14 +461,14 @@ ${alternate}
  box.append(button);
  });
  </script></body></html>`
- if(i===5){html=head+promptTool(g,[wallet,mail,week,g[15],g[16]],copy,done)+foot+scripts}
+ if(i>=6){html=head+sales.story+foot+scripts}
+ else if(i===5){html=head+promptTool(g,[wallet,mail,week,g[15],g[16]],copy,done)+foot+scripts}
  else if(i){
  const body=ru?base.split('<template id="'+keys[i]+'">')[1].split('</template>')[0]:`<p>${rows[i][2]}</p>${rows[i].slice(3,-1).map((q,k)=>`<blockquote>${i===2?(k+1)+'. ':''}${q}</blockquote>`).join('\n')}<p>${rows[i].at(-1)}</p>`
  html=head+`<main><article class="story"><div class="row"><a class="simple" href="${root}#articles">← ${articles}</a><div class="eyebrow">${cat[i]}</div></div><h1>${title}</h1><p class="lead">${desc}</p>${body}<aside class="related"><h3>${next}</h3>${[1,2,3,4].filter(j=>j!==i).map(j=>`<a href="${url(j)}">${rows[j][0]} ↗</a>`).join('')}</aside></article></main>`+foot+scripts
  }else if(ru){
  html=html.replace('</nav>','</nav>'+picker).replace(/<button class="card"[\s\S]*?<\/button>\s*(?=<\/div><\/section>)/,cards).replace('<button class="btn" data-read="ideas"><span>Выбрать запрос ↗</span></button>','<a class="btn" href="/prompts/">Выбрать запрос ↗</a>')
  .replace(/<template id="budget">[\s\S]*?<template id="ideas">/,'<template id="ideas">').replace(/<template id="letters">[\s\S]*?<template id="sample">/,'<template id="sample">')
- .replace('</body>',`<script>document.addEventListener('click',e=>{if(!e.target.closest('details')) document.querySelector('details').open=false})</script></body>`)
  }else{
  const art=html.slice(html.indexOf('<div class="art"'),html.indexOf('</section>')).replace('Свести бюджет',wallet).replace('Написать письмо',mail).replace('Составить план',week)
  const last=headline.lastIndexOf(' ')
@@ -393,17 +484,31 @@ ${alternate}
  if(i===2)assert.equal(html.match(/<blockquote>/g).length,15)
  assert(!html.includes('>undefined<'))
  if(i===0){
-   html=html.replace(/<a class="btn orange" href="#articles">.*?<\/a><a class="simple" href="#how">.*?<\/a>/,'<a class="btn orange" href="'+url(5)+'">'+g[1]+' ↗</a><a class="simple" href="#articles">'+articles+' ↓</a>')
+   html=html.replace(/<a class="btn orange" href="#articles">.*?<\/a><a class="simple" href="#how">.*?<\/a>/,'<a class="btn" href="'+url(5)+'">'+g[1]+' ↗</a><a class="simple" href="#articles">'+articles+' ↓</a>')
  }else if(i<5){
-   html=html.replace('<aside class="related">','<a class="btn orange" href="'+url(5)+'">'+g[1]+' ↗</a><aside class="related">')
+   html=html.replace('<aside class="related">','<a class="btn" href="'+url(5)+'">'+g[1]+' ↗</a><aside class="related">')
  }
+ html=html.replace('</head>',salesStyle+'</head>').replace('</body>',tracking+'</body>')
+ .replace(/<a class="btn" href="[^"]*#free">.*?<\/a>\s*<button id="menu"/,sales.top+'<button id="menu"')
+ .replace(/<a href="#pack">Промпты<\/a><a href="#reviews">Отзывы<\/a>/,'')
+ .replace('</nav>','<a href="'+root+'#business">'+sales.course+'</a></nav>')
+ if(!i){
+ html=html.replace('<section id="how">',sales.index+'<section id="how">')
+ .replace(/<section class="panel partner row">[\s\S]*?<\/section>/,'')
+ .replace(/<div class="panel dark"><div class="eyebrow">[^<]*<\/div><h2>systeme.io<\/h2>.*?<\/div><\/section>/,'<div class="panel dark"><div class="eyebrow">'+sales.course+'</div><h2>'+courses[code][7][0]+'</h2><p>'+courses[code][7][1]+'</p><a class="btn orange" href="'+url(12)+'">'+articles+' ↗</a></div></section>')
+ .replace('<section id="reviews">','<section hidden id="reviews">')
+ }else if(i===5)html=html.replace('</main>','</main>'+sales.cta)
+ else if(i<5)html=html.replace('<aside class="related">',sales.cta+'<aside class="related">')
+ assert.equal((html.match(/data-source="/g)||[]).length,2,canonical)
  if(i!==5)assert(html.includes('href="'+url(5)+'"'),canonical)
  write(url(i)+'index.html',html)
  }
 }
-assert.equal(new Set(urls).size,54)
+assert.equal(new Set(urls).size,126)
 write('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+urls.map(u=>'<url><loc>'+u+'</loc></url>').join('\n')+'\n</urlset>')
 console.log(urls.length,'pages built')
+
+
 
 
 
