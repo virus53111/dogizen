@@ -18,6 +18,16 @@ const devices=[
  ['rtx-5090.webp','RTX 5090 · 32 GB','64 GB RAM · PCIe 5 SSD',31]
 ]
 const downloads=['windows x64 windows-exe','windows arm64 windows-exe','darwin arm64 dmg','darwin x64 dmg','linux x64 deb','linux arm64 deb','linux x64 rpm','linux arm64 rpm','linux x64 pacman']
+const guides={
+en:['Which model should I try?','In Models → Explore, check the speed estimate and choose Fits in memory. Larger supported models can read parts from SSD.','Is my chat private?','Local inference has no per-token charge. Connected services may send data online or charge fees.'],
+de:['Welches Modell passt?','Prüfe unter Models → Explore die Geschwindigkeit und wähle Fits in memory. Größere Modelle können Daten von der SSD nachladen.','Bleibt der Chat privat?','Lokale Antworten kosten nichts pro Token. Verbundene Dienste können Daten übertragen oder Gebühren verlangen.'],
+fr:['Quel modèle choisir ?','Dans Models → Explore, vérifiez la vitesse et cherchez Fits in memory. Certains modèles plus grands lisent des données sur le SSD.','Le chat est-il privé ?','En local, aucun coût par jeton. Les services connectés peuvent transmettre des données ou entraîner des frais.'],
+es:['¿Qué modelo elijo?','En Models → Explore revisa la velocidad y busca Fits in memory. Algunos modelos grandes leen datos del SSD.','¿Es privado el chat?','El uso local no tiene coste por token. Los servicios conectados pueden transmitir datos o cobrar tarifas.'],
+et:['Milline mudel valida?','Vaata Models → Explore all kiirust ja vali Fits in memory. Mõni suur mudel loeb andmeid SSD-lt.','Kas vestlus on privaatne?','Kohalikul kasutamisel puudub tokenitasu. Ühendatud teenused võivad andmeid edastada või tasu küsida.'],
+lv:['Kuru modeli izvēlēties?','Sadaļā Models → Explore pārbaudi ātrumu un izvēlies Fits in memory. Daži lieli modeļi lasa datus no SSD.','Vai saruna ir privāta?','Lokāli nav jāmaksā par tokeniem. Pieslēgtie servisi var pārsūtīt datus vai iekasēt maksu.'],
+lt:['Kurį modelį rinktis?','Skiltyje Models → Explore patikrinkite greitį ir rinkitės Fits in memory. Kai kurie dideli modeliai skaito duomenis iš SSD.','Ar pokalbis privatus?','Vietiniam naudojimui netaikomas mokestis už žetonus. Prijungtos paslaugos gali perduoti duomenis arba imti mokestį.'],
+hi:['कौन सा मॉडल चुनें?','Models → Explore में गति देखें और Fits in memory चुनें। कुछ बड़े मॉडल SSD से डेटा पढ़ते हैं।','क्या चैट निजी है?','स्थानीय उपयोग में प्रति टोकन शुल्क नहीं लगता। जुड़ी सेवाएँ डेटा भेज सकती हैं या शुल्क ले सकती हैं।']
+}
 const faq=[
  ['Как выбрать модель?','Откройте Models → Explore. Программа оценит память, место на диске и скорость до загрузки. Для начала возьмите модель с отметкой Fits in memory. В поиске можно указать ссылку Hugging Face на поддерживаемую модель GGUF.'],
  ['Что делать, если памяти мало?','У некоторых моделей для каждого слова нужна только часть данных. Часто используемые части Magnitude держит в видеопамяти и оперативной памяти, остальные подгружает с SSD. Такой режим называется Streams from SSD.'],
@@ -43,7 +53,7 @@ exports.page=(code,url,g)=>{
  <h2 id="bench">${speed}</h2>
  <div class="machines">${devices.map(([img,name,mem,n],j)=>`<div><img src="${host}/machines/${img}" alt="${name}"><strong>${name}</strong><br>${mem}<hr><b>${n}</b> tok/s<br>${j<2?'Qwen 3.8 Flash Next':'DeepSeek V4.1 Flash'}</div>`).join('')}</div>
  <p>2-bit · 4K · speculative decoding · <a href="${host}/benchmarks">Magnitude Benchmarks ↗</a></p>
- <h2>FAQ</h2>${code==='ru'?faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join(''):'<a href="https://magnitude.dev/#faq">Magnitude FAQ ↗</a>'}
+ <h2>FAQ</h2>${(code==='ru'?faq:[guides[code].slice(0,2),guides[code].slice(2)]).map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}<a href="https://magnitude.dev/#faq">Magnitude FAQ ↗</a>
  <div class="bar"><a class="get" href="#install">↑ ${dl} Magnitude</a><a href="https://github.com/magnitudedev/magnitude">GitHub · Apache 2.0</a><a href="https://discord.gg/EHt48pPWdC">Discord</a></div></main>`
 }
 const css=`<style>
@@ -54,16 +64,16 @@ const css=`<style>
 .mag a{color:#89eaff}.mag a:hover{text-decoration:underline}
 .mag .bar,.mrow{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:18px;margin:24px auto}
 .mag .get,.mrow a,.mrow button,#mur button:not(form button),#mur a{display:inline-block;background:#fff;color:#152336;padding:13px 18px;font-weight:750;border-radius:14px;cursor:pointer;transition:transform .2s}
-.mag .get:hover,.mrow>*:hover,#mur button:hover{transform:translateY(-2px)}
+.mag details a:hover{background:#acebff;color:#112}.mag .get:hover,.mrow>*:hover,#mur button:hover{transform:translateY(-2px)}
 .mag details{position:static;text-align:left;border-bottom:1px solid #ffffff24;padding:18px 0}
-.mag summary{cursor:pointer;font-weight:700}
+.mag details .bar{position:static;width:auto;max-height:none;background:transparent;overflow:visible;box-shadow:none}.mag summary{white-space:normal;cursor:pointer;font-weight:700}
 .mag #install+details summary{text-align:center}
 .mag .screen{width:100%;margin:36px 0;border-radius:15px;box-shadow:0 20px 60px #0005}
 .machines{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,202px),1fr));gap:16px;text-align:left}
 .machines>div{background:#ffffff09;padding:16px;border:1px solid #ffffff1f;border-radius:18px;font-size:14px}
 .machines img{height:104px;width:100%;object-fit:contain;margin-bottom:16px}
 .machines b{font-size:38px;color:#74efff}.machines hr{margin:16px 0;opacity:.25}
-#catguide{position:fixed;right:14px;bottom:16px;z-index:20;width:56px;background:#ffe1bb;border:2px solid white;box-shadow:0 6px 26px #201c1833;border-radius:50%;cursor:pointer}
+#catguide{position:fixed;right:14px;bottom:16px;z-index:20;width:56px;padding:0;background:#ffe1bb;border:2px solid white;box-shadow:0 6px 26px #201c1833;border-radius:50%;cursor:pointer}
 #catguide img{width:100%;aspect-ratio:1;object-fit:contain;transition:transform .25s}#catguide:hover img{transform:rotate(-9deg) scale(1.13)}
 #mur{width:min(94%,510px);padding:16px 24px 28px}#mur form{padding:0 0 12px;justify-content:space-between}
 #mur a,#mur button:not(form button){display:block;width:100%;margin-top:10px;text-align:left;border:1px solid #ddd}
