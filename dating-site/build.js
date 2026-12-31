@@ -383,12 +383,12 @@ document.addEventListener('click',countPartner)
 document.addEventListener('auxclick',countPartner)
 </script>`
 function salesPage(data,i,code,url,affiliate,g){
- const [[,course,start,notice,heading,pitch,trial,first,exercise,check,next,all,share,free]]=data
+ const [[,course,start,,heading,pitch,trial,first,exercise,check,next,all,share,free]]=data
  const source=code+'-'+(slugs[i].replace('/','')||'home')
  const partner=(position,label,orange=false)=>{
  const tag=source+'-'+position
  const href=(code==='ru'?affiliate:affiliate.replace('/ru?','/?'))+'&amp;tk='+tag
- return `<a href="${href}" data-source="${tag}" class="btn${orange?' orange':''}" target="_blank" rel="sponsored noopener">${label}</a><small class="courseNote">${notice}</small>`
+ return `<a href="${href}" data-source="${tag}" class="btn${orange?' orange':''}" target="_blank" rel="sponsored noopener">${label}</a>`
  }
  const top=`<div class="partnerTop">${partner('top','<span class="longLabel">'+start+' ↗</span><span class="shortLabel">systeme.io ↗</span>')}</div>`
  const cta=`<section class="pitch"><div><h3>${i===5?share:i<5?"systeme.io":heading}</h3><p>${i<5?contextRows.find(row=>row[0]===code)[i]:pitch}</p></div><div>${partner('body',trial+' ↗',true)}</div></section>`
