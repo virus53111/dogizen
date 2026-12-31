@@ -1,7 +1,7 @@
 require('./build.js')
 const http=require('node:http'), fs=require('node:fs'),path=require('node:path')
 const root=path.join(__dirname,'public')
-const types={'.html':'text/html; charset=utf-8','.webp':'image/webp','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8','.xml':'application/xml'}
+const types={'.png':'image/png','.webmanifest':'application/manifest+json','.js':'text/javascript','.html':'text/html; charset=utf-8','.webp':'image/webp','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8','.xml':'application/xml'}
 const files=new Map()
 function load(dir){
   for(const entry of fs.readdirSync(dir,{withFileTypes:true})){

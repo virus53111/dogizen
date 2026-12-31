@@ -3,9 +3,10 @@ const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8').replace(/\r/g
 const base=read('index.html')
 const langs=read('languages.txt').trim().split(/\n\s*\n/).map(x=>x.split('\n').map(l=>l.split('|')))
 const origin='https://murdilimax.com'
+const hub=require('./hub')
 const extras=require('./extras')
 
-const slugs=['','budget/','prompts/','email/','week/','generator/','website/','freelance/','downloads/','shop/','course/','automation/','funnel/','sell-prompts/','magnitude/']
+const slugs=['','budget/','prompts/','email/','week/','generator/','website/','freelance/','downloads/','shop/','course/','automation/','funnel/','sell-prompts/','magnitude/','tools/']
 const keys=['','budget','ideas','letters','week']
 const route=(code,i)=>(code==='ru'?'/':'/'+code+'/')+slugs[i]
 const urls=[]
@@ -40,6 +41,7 @@ html:not([lang=ru]) .hero h1{font-size:clamp(44px,6.1vw,90px);line-height:1.04;l
 @media(max-width:760px){header{gap:9px}summary{padding:8px 10px;font-size:13px}html:not([lang=ru]) .hero h1{font-size:clamp(40px,11vw,74px)}.story{margin-top:28px}.hero>div{min-width:0}.row,.actions{flex-wrap:wrap}.tag{font-size:11px}}
 </style>`
 const icon=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#ff581b"/><g stroke="white" stroke-width="5">${[0,30,60,90,120,150].map(d=>`<path transform="rotate(${d} 24 24)" d="M24 6V42"/>`).join('')}</g></svg>`
+hub.setup(write)
 write('favicon.svg',icon)
 write('max-cat.webp',fs.readFileSync(path.join(__dirname,'max-cat.webp')))
 write('robots.txt','User-agent: *\nAllow: /\nSitemap: '+origin+'/sitemap.xml\n')
@@ -425,9 +427,9 @@ for(const rows of langs){
  const cards=[1,2,3,4].map(j=>`<a class="card" href="${url(j)}"><span class="row">0${j} / ${cat[j]} <b>↗</b></span><h3>${rows[j][0]}</h3></a>`).join('\n')
  const foot=`<footer>${logo.replace('#top',root)}<a href="${root}#articles">${articles}</a><a href="${root}#free">${free}</a><a href="#top" aria-label="${home}">↑</a></footer>`
  const g=labels[code]; assert.equal(g.length,22,code)
- for(let i=0;i<15;i++){
+ for(let i=0;i<16;i++){
  const sales=salesPage(courses[code],i,code,url,affiliate,g)
- const [title,desc]=i===14?['Magnitude · '+extras.words[code][0],extras.words[code][1]]:i>=6?courses[code][i-5]:i===5?g.slice(1):i?rows[i]:[headline,description]
+ const [title,desc]=i===15?[hub.dict[code].ui[0]+' · '+hub.dict[code].ui[1],hub.dict[code].ui.slice(1,6).join(' · ')]:i===14?['Magnitude · '+extras.words[code][0],extras.words[code][1]]:i>=6?courses[code][i-5]:i===5?g.slice(1):i?rows[i]:[headline,description]
  const canonical=origin+url(i)
  urls.push(canonical)
  const alternate=langs.map(([[k]])=>`<link rel="alternate" hreflang="${k}" href="${origin+route(k,i)}">`).join('\n')
@@ -463,7 +465,8 @@ ${alternate}
  box.append(button);
  });
  </script></body></html>`
- if(i===14){html=head+extras.page(code,url,g)+sales.cta+foot+scripts}
+ if(i===15){html=head+hub.page(code,url,g)+sales.cta+foot+scripts}
+ else if(i===14){html=head+extras.page(code,url,g)+sales.cta+foot+scripts}
  else if(i>=6){html=head+sales.story+foot+scripts}
  else if(i===5){html=head+promptTool(g,[wallet,mail,week,g[15],g[16]],copy,done)+foot+scripts}
  else if(i){
@@ -482,7 +485,7 @@ ${alternate}
  <section class="grid2"><div id="free" class="panel"><div class="eyebrow">${free}</div><h2>${guide}</h2><a class="btn" download="murdilimax-${code}.txt" href="data:text/plain;charset=utf-8,${encodeURIComponent('\ufeff'+file)}">${download} · TXT ↓</a></div>
  <div class="panel dark"><div class="eyebrow">${project}</div><h2>systeme.io</h2><p>${offer}</p><a class="btn orange" rel="sponsored noopener" target="_blank" href="${affiliate.replace('/ru?','/?')}">${trial} ↗</a></div></section></main>`+foot+scripts
  }
- assert.equal(html.match(/<h1>/g)?.length,1)
+ assert.equal(html.match(/<h1(?: [^>]*)?>/g)?.length,1)
  assert.equal(html.match(/hreflang="x-default"/g)?.length,1)
  if(i===2)assert.equal(html.match(/<blockquote>/g).length,15)
  assert(!html.includes('>undefined<'))
@@ -504,10 +507,10 @@ ${alternate}
  else if(i<5)html=html.replace('<aside class="related">',sales.cta+'<aside class="related">')
  assert.equal((html.match(/data-source="/g)||[]).length,2,canonical)
  if(i!==5)assert(html.includes('href="'+url(5)+'"'),canonical)
- write(url(i)+'index.html',extras.enhance(html,code,url,i,courses[code],sales,g))
+ write(url(i)+'index.html',hub.mount(extras.enhance(html,code,url,i,courses[code],sales,g),code,url,i))
  }
 }
-assert.equal(new Set(urls).size,135)
+assert.equal(new Set(urls).size,144)
 write('sitemap.xml','<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+urls.map(u=>'<url><loc>'+u+'</loc></url>').join('\n')+'\n</urlset>')
 console.log(urls.length,'pages built')
 
