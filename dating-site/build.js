@@ -39,7 +39,7 @@ html:not([lang=ru]) .hero h1{font-size:clamp(44px,6.1vw,90px);line-height:1.04;l
 </style>`
 const icon=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="13" fill="#ff581b"/><g stroke="white" stroke-width="5">${[0,30,60,90,120,150].map(d=>`<path transform="rotate(${d} 24 24)" d="M24 6V42"/>`).join('')}</g></svg>`
 write('favicon.svg',icon)
-write('max.jpg',fs.readFileSync(path.join(__dirname,'max.jpg')))
+write('max-cat.webp',fs.readFileSync(path.join(__dirname,'max-cat.webp')))
 write('robots.txt','User-agent: *\nAllow: /\nSitemap: '+origin+'/sitemap.xml\n')
 const affiliate=base.match(/href="(https:\/\/systeme.io\/ru\?sa=[^"]+)"/)[1]
 const logo=base.match(/<a class="logo".*?<\/a>/)[0]
@@ -430,7 +430,7 @@ for(const rows of langs){
  urls.push(canonical)
  const alternate=langs.map(([[k]])=>`<link rel="alternate" hreflang="${k}" href="${origin+route(k,i)}">`).join('\n')
  const picker=`<details><summary>◎ ${code.toUpperCase()} ⌄</summary><div>${langs.map(([[k,n]])=>`<a href="${route(k,i)}" lang="${k}" hreflang="${k}" ${code===k?'aria-current="page"':''}>${n}</a>`).join('')}</div></details>`
- const schema={'@context':'https://schema.org','@type':i===5?'WebPage':i?'Article':'WebSite',url:canonical,inLanguage:code,name:i?title:'murdilimax',description:desc,image:origin+'/max.jpg',...(i&&i!==5?{headline:title,author:{'@type':'Organization',name:'murdilimax',url:origin+'/'}}:{})}
+ const schema={'@context':'https://schema.org','@type':i===5?'WebPage':i?'Article':'WebSite',url:canonical,inLanguage:code,name:i?title:'murdilimax',description:desc,image:origin+'/max-cat.webp',...(i&&i!==5?{headline:title,author:{'@type':'Organization',name:'murdilimax',url:origin+'/'}}:{})}
  const meta=`<title>${title} | murdilimax</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${canonical}">
@@ -443,10 +443,10 @@ ${alternate}
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${canonical}">
-<meta property="og:image" content="${origin}/max.jpg">
+<meta property="og:image" content="${origin}/max-cat.webp">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${JSON.stringify(schema)}</script>`
- let html=base.replace('lang="ru"','lang="'+code+'"').replace(/<title>.*\n<meta name="description".*>/,meta).replace('</head>',extra+'</head>').replace('src="max.jpg"','src="/max.jpg"')
+ let html=base.replace('lang="ru"','lang="'+code+'"').replace(/<title>.*\n<meta name="description".*>/,meta).replace('</head>',extra+'</head>').replace('src="max-cat.webp"','src="/max-cat.webp"')
  const head=html.split('<header>')[0]+`<header>${logo.replace('#top',root)}<nav id="links"><a href="${root}#how">${ru?'Как это работает':how}</a><a href="${root}#articles">${articles}</a></nav>${picker}<a class="btn" href="${root}#free">${free} ↗</a><button id="menu" aria-label="${articles}" aria-expanded="false" aria-controls="links">☰</button></header>`
  const scripts=`<script>
  const menu=document.querySelector('#menu'),nav=document.querySelector('#links'),picker=document.querySelector('details');

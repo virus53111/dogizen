@@ -1,7 +1,7 @@
 require('./build.js')
 const http=require('node:http'), fs=require('node:fs'),path=require('node:path')
 const root=path.join(__dirname,'public')
-const types={'.html':'text/html; charset=utf-8','.jpg':'image/jpeg','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8','.xml':'application/xml'}
+const types={'.html':'text/html; charset=utf-8','.webp':'image/webp','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8','.xml':'application/xml'}
 const files=new Map()
 function load(dir){
   for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
@@ -30,7 +30,7 @@ http.createServer((req,res)=>{
  if(files.has(canonical))return res.writeHead(301,{Location:canonical+(query?'?'+query:'')}).end()
  const file=files.get(route)
  if(!file)return res.writeHead(404).end('Not found')
- res.writeHead(200,{'Content-Type':types[path.extname(file)],'X-Content-Type-Options':'nosniff','Cache-Control':route==='/max.jpg'?'public, max-age=86400':'no-cache'})
+ res.writeHead(200,{'Content-Type':types[path.extname(file)],'X-Content-Type-Options':'nosniff','Cache-Control':route==='/max-cat.webp'?'public, max-age=86400':'no-cache'})
  fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res)
 }).listen(process.env.PORT||10000)
 

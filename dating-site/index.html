@@ -38,7 +38,7 @@ p{color:#595955;max-width:49ch;margin:16px 0 26px}
 .actions{display:flex;align-items:center;gap:26px;flex-wrap:wrap}
 .simple{font-size:15px;font-weight:700;border-bottom:1px solid #aaa}
 .art{position:relative;aspect-ratio:1;background:radial-gradient(closest-side,#ffdbc1,transparent);isolation:isolate}
-.art img{width:100%;mix-blend-mode:multiply;animation:float 6s ease-in-out infinite}
+.art img{width:100%;object-fit:contain;animation:float 6s ease-in-out infinite}
 .tag{position:absolute;background:#ffffffce;backdrop-filter:blur(14px);border:1px solid white;padding:14px 19px;border-radius:19px;display:flex;gap:10px;align-items:center;font-weight:800;font-size:clamp(13px,1.2vw,18px);box-shadow:0 12px 35px #51280b19;animation:float 5s ease-in-out infinite alternate}
 .tag svg{color:#fa5414}
 .one{top:12%;left:0;rotate:-7deg}
@@ -121,7 +121,7 @@ section+section{margin-bottom:62px}
 <div class="actions"><a class="btn orange" href="#articles">Читать статьи <svg><use href="#arrow"/></svg></a><a class="simple" href="#how">Как это работает ↓</a></div>
 </div>
 <div class="art" aria-hidden="true">
-<img src="max.jpg" alt="" width="1024" height="1024" style="height:auto">
+<img src="max-cat.webp" alt="" width="1312" height="1199" style="height:100%" fetchpriority="high">
 <svg class="spark" viewBox="0 0 70 70"><path d="M30 0Q32 29 60 30Q32 32 30 60Q28 32 0 30Q28 28 30 0M58 44Q59 55 70 56Q59 57 58 68Q57 57 46 56Q57 55 58 44"/></svg>
 <span class="tag one"><svg><use href="#wallet"/></svg>Свести бюджет</span>
 <span class="tag two"><svg><use href="#mail"/></svg>Написать письмо</span>
